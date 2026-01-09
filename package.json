@@ -1,0 +1,21 @@
+{
+    "name": "digi-dash",
+    "version": "1.0.0",
+    "description": "Unified Digital Dashboard with role-based authentication",
+    "private": true,
+    "scripts": {
+        "dev": "concurrently \"npm run dev:login\" \"npm run dev:student\" \"npm run dev:admin\" \"npm run dev:teacher\" \"npm run dev:parent\" --names \"LOGIN,STUDENT,ADMIN,TEACHER,PARENT\" --prefix-colors \"cyan,green,red,yellow,magenta\"",
+        "dev:login": "npm --prefix apps/login run dev",
+        "dev:student": "npm --prefix apps/studnet-primary run dev",
+        "dev:admin": "npm --prefix apps/ADMIN-DB run dev",
+        "dev:teacher": "npm --prefix apps/teacher-dashboard run dev",
+        "dev:parent": "npm --prefix apps/Parent run dev",
+        "install:all": "npm --prefix apps/login install && npm --prefix apps/student-primary install && npm --prefix apps/student-middle-school install && npm --prefix apps/student-university install && npm --prefix apps/ADMIN-DB install && npm --prefix apps/teacher-dashboard install && npm --prefix apps/Parent install"
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.2"
+    },
+    "dependencies": {
+        "all": "^0.0.0"
+    }
+}
