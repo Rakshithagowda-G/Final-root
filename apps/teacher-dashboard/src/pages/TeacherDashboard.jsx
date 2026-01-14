@@ -5,6 +5,7 @@ import HomePage from './teacher/components/sections/HomePage';
 import SubjectPage from './teacher/components/sections/SubjectPage';
 import ClassesPage from './teacher/components/sections/ClassesPage';
 import AssignmentsPage from './teacher/components/sections/AssignmentsPage';
+import AnnouncementsPage from './teacher/components/sections/AnnouncementsPage';
 import NotesPage from './teacher/components/sections/NotesPage';
 import ExamsPage from './teacher/components/sections/ExamsPage';
 import ReportCardPage from './teacher/components/sections/ReportCardPage';
@@ -31,6 +32,8 @@ export default function TeacherDashboard() {
         return <ClassesPage />;
       case "Assignments":
         return <AssignmentsPage />;
+      case "Announcements":
+        return <AnnouncementsPage />;
       case "Notes":
         return <NotesPage />;
       case "Exams":
@@ -68,3 +71,4 @@ export default function TeacherDashboard() {
     </div>
   );
 }
+

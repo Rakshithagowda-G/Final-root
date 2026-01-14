@@ -43,7 +43,7 @@ export default function TopStudentsTable({ data = [] }) {
                   <div className="flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-text-muted" />
                     <span className="text-sm font-poppins font-medium text-text-primary dark:text-slate-200">
-                      {course.subject}
+                      {course.subjectName}
                     </span>
                   </div>
                 </td>
@@ -76,11 +76,11 @@ export default function TopStudentsTable({ data = [] }) {
                   </div>
                 </td>
                 <td className="py-3 px-4">
-                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-poppins font-medium ${course.status === 'Good' ? 'bg-green-100 text-green-700' :
-                      course.status === 'Average' ? 'bg-orange-100 text-orange-700' :
-                        'bg-red-100 text-red-700'
+                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-poppins font-medium ${course.attendancePercentage >= 85 ? 'bg-green-100 text-green-700' :
+                    course.attendancePercentage >= 70 ? 'bg-orange-100 text-orange-700' :
+                      'bg-red-100 text-red-700'
                     }`}>
-                    {course.status}
+                    {course.attendancePercentage >= 85 ? 'Good' : course.attendancePercentage >= 70 ? 'Average' : 'Poor'}
                   </span>
                 </td>
               </tr>

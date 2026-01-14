@@ -10,44 +10,103 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import mockAttendanceData from "../data/mockAttendanceData";
-import { Download, Search as SearchIcon, ChevronDown } from "lucide-react";
+import api from "@/lib/axios";
+import { Download, Search as SearchIcon, ChevronDown, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 const Attendance = () => {
+  const [classes, setClasses] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [attendanceData, setAttendanceData] = useState([]);
   const [selectedClass, setSelectedClass] = useState("");
+  const [selectedClassName, setSelectedClassName] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [fetchingOptions, setFetchingOptions] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState({});
+
+  // Fetch initial data: Classes and Subjects
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        setFetchingOptions(true);
+        const [classesRes, subjectsRes] = await Promise.all([
+          api.get("/admin/classes"),
+          api.get("/admin/subjects")
+        ]);
+
+        if (classesRes.data.success) {
+          setClasses(classesRes.data.data);
+        }
+        if (subjectsRes.data.success) {
+          setSubjects(subjectsRes.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching initial attendance data:", error);
+        toast.error("Failed to load classes and subjects");
+      } finally {
+        setFetchingOptions(false);
+      }
+    };
+
+    fetchInitialData();
+  }, []);
+
+  // Fetch attendance when class or subject changes
+  useEffect(() => {
+    const fetchAttendance = async () => {
+      if (!selectedClass) {
+        setAttendanceData([]);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        const response = await api.get("/admin/attendance", {
+          params: {
+            classId: selectedClass,
+            subjectId: selectedSubject || undefined
+          }
+        });
+
+        if (response.data.success) {
+          setAttendanceData(response.data.students);
+        }
+      } catch (error) {
+        console.error("Error fetching attendance data:", error);
+        toast.error("Failed to load attendance results");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAttendance();
+  }, [selectedClass, selectedSubject]);
 
   useEffect(() => {
     if (!selectedClass) {
       setSelectedSubject("");
+      setSelectedClassName("");
     }
   }, [selectedClass]);
 
-  // Extract REAL classes from mockAttendanceData (numerical sort)
-  const classes = useMemo(() => {
-    const uniqueClasses = Array.from(
-      new Set(mockAttendanceData.map(item => item.class))
-    ).sort((a, b) => {
-      const numA = parseInt(a.match(/\d+/)?.[0] || 0);
-      const numB = parseInt(b.match(/\d+/)?.[0] || 0);
-      return numA - numB;
-    });
-    return uniqueClasses;
-  }, []);
-
-  // Group classes: 1st-5th and 6th+
-  const lowerClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
+  // Grouping classes for the dropdown (keep the same UI logic)
+  const lowerClasses = useMemo(() => classes.filter(cls => {
+    const num = parseInt(cls.name.match(/\d+/)?.[0] || 0);
     return num >= 1 && num <= 5;
-  });
-  const upperClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
-    return num >= 6;
-  });
+  }), [classes]);
 
-  // Toggle group expansion
+  const upperClasses = useMemo(() => classes.filter(cls => {
+    const num = parseInt(cls.name.match(/\d+/)?.[0] || 0);
+    return num >= 6;
+  }), [classes]);
+
+  const availableSubjects = useMemo(() => {
+    if (!selectedClass) return [];
+    return subjects.filter(sub => sub.classId?._id === selectedClass);
+  }, [selectedClass, subjects]);
+
   const toggleGroup = (group) => {
     setExpandedGroups(prev => ({
       ...prev,
@@ -55,44 +114,33 @@ const Attendance = () => {
     }));
   };
 
-  const currentClassData = useMemo(() => {
-    return mockAttendanceData.find(item => item.class === selectedClass) || null;
-  }, [selectedClass]);
-
-  const availableSubjects = currentClassData?.subjects ?? [];
+  const handleClassSelect = (cls) => {
+    setSelectedClass(cls._id);
+    setSelectedClassName(cls.name);
+  };
 
   const attendanceRows = useMemo(() => {
-    if (!currentClassData || !selectedSubject) return [];
-
+    if (!attendanceData) return [];
     const query = searchTerm.trim().toLowerCase();
-    return currentClassData.students
-      .filter(student => student.name.toLowerCase().includes(query))
-      .map(student => {
-        const statsForSubject = student.attendance[selectedSubject] ?? { total: 0, present: 0 };
-        const totalClasses = statsForSubject.total;
-        const presentClasses = statsForSubject.present;
-        const attendancePct = totalClasses ? (presentClasses / totalClasses * 100).toFixed(1) : "0.0";
-        
-        return {
-          id: student.id,
-          name: student.name,
-          total: totalClasses,
-          present: presentClasses,
-          percentage: attendancePct,
-        };
-      });
-  }, [currentClassData, selectedSubject, searchTerm]);
+    if (!query) return attendanceData;
+
+    return attendanceData.filter(student =>
+      student.studentName.toLowerCase().includes(query) ||
+      (student.studentId && student.studentId.toString().toLowerCase().includes(query))
+    );
+  }, [attendanceData, searchTerm]);
 
   const handleDownloadReport = () => {
     if (!attendanceRows.length) return;
 
-    const header = ["Student Name", "Student ID", "Total Classes", "Present", "Attendance %"];
+    const header = ["Student Name", "Student ID", "Total Classes", "Present", "Absent", "Attendance %"];
     const rows = attendanceRows.map(row => [
-      row.name,
-      row.id,
-      row.total,
+      row.studentName,
+      row.studentId,
+      row.totalClasses,
       row.present,
-      row.percentage,
+      row.absent,
+      row.attendancePercentage + "%",
     ]);
 
     const csvContent = [header, ...rows.map(row => row.join(","))].join("\n");
@@ -100,7 +148,7 @@ const Attendance = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${selectedClass} - ${selectedSubject} attendance-report.csv`;
+    link.download = `Attendance_Report_${selectedClassName || 'Admin'}_${new Date().toLocaleDateString()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -121,7 +169,7 @@ const Attendance = () => {
           {/* Class Dropdown - Responsive */}
           <div>
             <Label htmlFor="classSelect" className="text-foreground mb-2 block text-sm">
-              Select Class
+              Select Class {fetchingOptions && <Loader2 className="inline w-3 h-3 animate-spin ml-1" />}
             </Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -129,28 +177,28 @@ const Attendance = () => {
                   id="classSelect"
                   variant="outline"
                   className="w-full justify-between h-9 sm:h-10 bg-background border-border text-foreground text-sm"
+                  disabled={fetchingOptions}
                 >
-                  <span className="truncate">{selectedClass || "Choose a class"}</span>
+                  <span className="truncate">{selectedClassName || "Choose a class"}</span>
                   <ChevronDown className="w-4 h-4 shrink-0 opacity-50 ml-2" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent 
-                align="start" 
+              <DropdownMenuContent
+                align="start"
                 className="w-[var(--radix-dropdown-menu-trigger-width)] sm:w-60 max-h-80 overflow-y-auto p-1"
               >
                 {/* Classes 1st-5th GROUP */}
                 <div className="py-1">
-                  <DropdownMenuItem 
+                  <DropdownMenuItem
                     className="cursor-pointer p-2 hover:bg-accent text-sm"
                     onClick={() => toggleGroup('lower')}
                     onSelect={(e) => e.preventDefault()}
                   >
                     <span className="flex items-center justify-between w-full font-medium">
                       <span>Classes 1st-5th</span>
-                      <ChevronDown 
-                        className={`w-4 h-4 transition-transform ${
-                          expandedGroups.lower ? 'rotate-180' : ''
-                        }`}
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform ${expandedGroups.lower ? 'rotate-180' : ''
+                          }`}
                       />
                     </span>
                   </DropdownMenuItem>
@@ -158,32 +206,31 @@ const Attendance = () => {
                     <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
                       {lowerClasses.map((cls) => (
                         <DropdownMenuItem
-                          key={cls}
+                          key={cls._id}
                           className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                          onClick={() => setSelectedClass(cls)}
+                          onClick={() => handleClassSelect(cls)}
                         >
-                          {cls}
+                          {cls.name}
                         </DropdownMenuItem>
                       ))}
                     </div>
                   )}
                 </div>
-                
+
                 <DropdownMenuSeparator />
-                
+
                 {/* Classes 6th+ GROUP */}
                 <div className="py-1">
-                  <DropdownMenuItem 
+                  <DropdownMenuItem
                     className="cursor-pointer p-2 hover:bg-accent text-sm"
                     onClick={() => toggleGroup('upper')}
                     onSelect={(e) => e.preventDefault()}
                   >
                     <span className="flex items-center justify-between w-full font-medium">
                       <span>Classes 6th+</span>
-                      <ChevronDown 
-                        className={`w-4 h-4 transition-transform ${
-                          expandedGroups.upper ? 'rotate-180' : ''
-                        }`}
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform ${expandedGroups.upper ? 'rotate-180' : ''
+                          }`}
                       />
                     </span>
                   </DropdownMenuItem>
@@ -191,11 +238,11 @@ const Attendance = () => {
                     <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
                       {upperClasses.map((cls) => (
                         <DropdownMenuItem
-                          key={cls}
+                          key={cls._id}
                           className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                          onClick={() => setSelectedClass(cls)}
+                          onClick={() => handleClassSelect(cls)}
                         >
-                          {cls}
+                          {cls.name}
                         </DropdownMenuItem>
                       ))}
                     </div>
@@ -215,18 +262,17 @@ const Attendance = () => {
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
               disabled={!selectedClass}
-              className={`w-full h-9 sm:h-10 px-3 py-2 rounded-md border text-foreground text-sm ${
-                !selectedClass 
-                  ? 'bg-background border-border cursor-not-allowed opacity-50' 
-                  : 'bg-background border-border focus:border-primary focus:ring-2 focus:ring-ring focus:ring-offset-2'
-              }`}
+              className={`w-full h-9 sm:h-10 px-3 py-2 rounded-md border text-foreground text-sm ${!selectedClass
+                ? 'bg-background border-border cursor-not-allowed opacity-50'
+                : 'bg-background border-border focus:border-primary focus:ring-2 focus:ring-ring focus:ring-offset-2'
+                }`}
             >
-              <option value="" disabled>
-                {selectedClass ? "Choose a subject" : "Select class first"}
+              <option value="">
+                {selectedClass ? "All Subjects" : "Select class first"}
               </option>
               {availableSubjects.map((sub) => (
-                <option key={sub} value={sub}>
-                  {sub}
+                <option key={sub._id} value={sub._id}>
+                  {sub.name}
                 </option>
               ))}
             </select>
@@ -241,10 +287,10 @@ const Attendance = () => {
               <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 id="searchStudent"
-                placeholder="Student name..."
+                placeholder="Student name or ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                disabled={!selectedSubject}
+                disabled={!selectedClass}
                 className="pl-10 bg-background border-border text-foreground h-9 sm:h-10 text-sm"
               />
             </div>
@@ -254,16 +300,24 @@ const Attendance = () => {
         {/* Stats and Download - Responsive */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Showing <span className="font-medium text-foreground">
-              {attendanceRows.length}
-            </span> {attendanceRows.length === 1 ? "student" : "students"}
+            {loading ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="w-3 h-3 animate-spin" /> Fetching data...
+              </span>
+            ) : (
+              <>
+                Showing <span className="font-medium text-foreground">
+                  {attendanceRows.length}
+                </span> {attendanceRows.length === 1 ? "student" : "students"}
+              </>
+            )}
           </p>
           <Button
             onClick={handleDownloadReport}
             variant="outline"
             size="sm"
             className="gap-2 w-full sm:w-auto text-xs sm:text-sm h-8 sm:h-9"
-            disabled={!attendanceRows.length}
+            disabled={!attendanceRows.length || loading}
           >
             <Download className="w-3 h-3 sm:w-4 sm:h-4" />
             <span className="hidden xs:inline">Download Report</span>
@@ -295,43 +349,49 @@ const Attendance = () => {
                 </tr>
               </thead>
               <tbody className="bg-background divide-y divide-border">
-                {attendanceRows.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 sm:px-6 py-12 text-center">
+                      <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+                      <p className="mt-2 text-sm text-muted-foreground">Loading attendance records...</p>
+                    </td>
+                  </tr>
+                ) : attendanceRows.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 sm:px-6 py-6 sm:py-8 text-center text-muted-foreground text-xs sm:text-sm">
-                      {!selectedClass 
-                        ? "Select a class to view attendance data." 
-                        : !selectedSubject 
-                          ? "Select a subject to view attendance data." 
+                      {!selectedClass
+                        ? "Select a class to view attendance data."
+                        : attendanceData.length === 0
+                          ? "No attendance data found for this class/subject."
                           : "No students found matching your search."
                       }
                     </td>
                   </tr>
                 ) : (
                   attendanceRows.map((row) => (
-                    <tr key={row.id} className="hover:bg-muted/50 transition-colors">
+                    <tr key={row.studentId} className="hover:bg-muted/50 transition-colors">
                       <td className="px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-xs sm:text-sm text-foreground font-medium">
-                        {row.name}
+                        {row.studentName}
                       </td>
                       <td className="px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-xs sm:text-sm text-muted-foreground">
-                        {row.id}
+                        {row.studentId}
                       </td>
                       <td className="px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-xs sm:text-sm text-foreground">
-                        {row.total}
+                        {row.totalClasses}
                       </td>
                       <td className="px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-xs sm:text-sm text-foreground">
                         {row.present}
                       </td>
                       <td className="px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-center">
                         <span
-                          className={`inline-block px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs sm:text-sm font-medium ${
-                            parseFloat(row.percentage) >= 75
-                              ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                              : parseFloat(row.percentage) >= 50
+                          className={`inline-block px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs sm:text-sm font-medium ${row.attendancePercentage >= 75
+                            ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                            : row.attendancePercentage >= 50
                               ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
                               : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                          }`}
+                            }`}
                         >
-                          {row.percentage}%
+                          {row.attendancePercentage}%
                         </span>
                       </td>
                     </tr>
@@ -343,7 +403,7 @@ const Attendance = () => {
         </div>
 
         {/* Mobile Scroll Hint */}
-        {attendanceRows.length > 0 && (
+        {attendanceRows.length > 0 && !loading && (
           <p className="text-xs text-muted-foreground mt-2 text-center sm:hidden">
             ← Swipe to see more →
           </p>

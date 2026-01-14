@@ -24,40 +24,26 @@ const Announcements = () => {
     title: "",
     description: "",
     recipients: { all: false, students: false, teachers: false, parents: false },
+    type: "General",
+    isPinned: false
   });
 
+  const fetchAnnouncements = async () => {
+    try {
+      const response = await fetch('http://localhost:3002/api/admin/announcements', {
+        headers: { 'Credentials': 'include' }, // Assumes session cookie is sent
+      });
+      const result = await response.json();
+      if (result.success) {
+        setAnnouncements(result.data);
+      }
+    } catch (error) {
+      console.error("Error fetching announcements:", error);
+    }
+  };
+
   useEffect(() => {
-    // Mock data for announcements
-    setAnnouncements([
-      {
-        id: 1,
-        title: "School Holiday Notification",
-        description: "School will remain closed on Friday, 26th January due to Republic Day. Classes will resume on Monday, 29th January.",
-        recipients: ["All"],
-        timestamp: "2024-01-20 10:30 AM",
-      },
-      {
-        id: 2,
-        title: "Parent-Teacher Meeting",
-        description: "Parent-Teacher meeting is scheduled for next Saturday. All parents are requested to attend the meeting to discuss their child's progress.",
-        recipients: ["Parents"],
-        timestamp: "2024-01-19 02:15 PM",
-      },
-      {
-        id: 3,
-        title: "Exam Schedule Released",
-        description: "The final examination schedule for all classes has been released. Students can check the schedule on the notice board or download from the portal.",
-        recipients: ["Students", "Parents"],
-        timestamp: "2024-01-18 09:00 AM",
-      },
-      {
-        id: 4,
-        title: "Staff Training Workshop",
-        description: "A professional development workshop for all teaching staff will be conducted next Wednesday. Attendance is mandatory.",
-        recipients: ["Teachers"],
-        timestamp: "2024-01-17 11:45 AM",
-      },
-    ]);
+    fetchAnnouncements();
   }, []);
 
   const handleFormChange = (field, value) => {
@@ -103,38 +89,56 @@ const Announcements = () => {
     return true;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateForm()) return;
 
-    const recipients = [];
-    if (formData.recipients.all) recipients.push("All");
-    if (formData.recipients.students) recipients.push("Students");
-    if (formData.recipients.teachers) recipients.push("Teachers");
-    if (formData.recipients.parents) recipients.push("Parents");
+    let targetRecipients = [];
+    if (formData.recipients.all) {
+      targetRecipients = ["ALL"];
+    } else {
+      if (formData.recipients.students) targetRecipients.push("STUDENTS");
+      if (formData.recipients.teachers) targetRecipients.push("TEACHERS");
+      if (formData.recipients.parents) targetRecipients.push("PARENTS");
+    }
 
-    const newAnnouncement = {
-      ...formData,
-      id: announcements.length + 1,
-      recipients,
-      timestamp: new Date().toLocaleString('en-IN', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
-    };
+    if (targetRecipients.length === 0) targetRecipients = ["ALL"];
 
-    setAnnouncements(prev => [newAnnouncement, ...prev]);
-    toast.success("Announcement sent successfully!");
+    try {
+      const response = await fetch('http://localhost:3002/api/admin/announcements', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Credentials': 'include'
+        },
+        body: JSON.stringify({
+          title: formData.title,
+          description: formData.description,
+          recipients: targetRecipients,
+          type: formData.type,
+          isPinned: formData.isPinned
+        }),
+      });
 
-    // Reset form
-    setFormData({
-      title: "",
-      description: "",
-      recipients: { all: false, students: false, teachers: false, parents: false },
-    });
+      const result = await response.json();
+
+      if (result.success) {
+        toast.success("Announcement published successfully!");
+        fetchAnnouncements();
+        // Reset form
+        setFormData({
+          title: "",
+          description: "",
+          recipients: { all: false, students: false, teachers: false, parents: false },
+          type: "General",
+          isPinned: false
+        });
+      } else {
+        toast.error(result.message || "Failed to publish announcement");
+      }
+    } catch (error) {
+      console.error("Error publishing announcement:", error);
+      toast.error("An error occurred. Please try again.");
+    }
   };
 
   const handleCardClick = (announcement) => {
@@ -143,11 +147,11 @@ const Announcements = () => {
   };
 
   const getRecipientBadgeColor = (recipient) => {
-    switch (recipient) {
-      case "All": return "bg-primary/10 text-primary hover:bg-primary/20";
-      case "Students": return "bg-blue-500/10 text-blue-600 hover:bg-blue-500/20";
-      case "Teachers": return "bg-green-500/10 text-green-600 hover:bg-green-500/20";
-      case "Parents": return "bg-purple-500/10 text-purple-600 hover:bg-purple-500/20";
+    switch (recipient?.toUpperCase()) {
+      case "ALL": return "bg-primary/10 text-primary hover:bg-primary/20";
+      case "STUDENTS": return "bg-blue-500/10 text-blue-600 hover:bg-blue-500/20";
+      case "TEACHERS": return "bg-green-500/10 text-green-600 hover:bg-green-500/20";
+      case "PARENTS": return "bg-purple-500/10 text-purple-600 hover:bg-purple-500/20";
       default: return "bg-muted text-muted-foreground";
     }
   };
@@ -168,7 +172,7 @@ const Announcements = () => {
           <Megaphone className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
           Create New Announcement
         </h2>
-        
+
         <div className="space-y-4 md:space-y-6">
           <div>
             <Label htmlFor="title" className="text-sm sm:text-base font-medium">
@@ -221,11 +225,10 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("students", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="students" 
-                  className={`cursor-pointer font-medium text-base leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="students"
+                  className={`cursor-pointer font-medium text-base leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Students
                 </Label>
@@ -237,11 +240,10 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("teachers", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="teachers" 
-                  className={`cursor-pointer font-medium text-base leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="teachers"
+                  className={`cursor-pointer font-medium text-base leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Teachers
                 </Label>
@@ -253,11 +255,10 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("parents", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="parents" 
-                  className={`cursor-pointer font-medium text-base leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="parents"
+                  className={`cursor-pointer font-medium text-base leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Parents
                 </Label>
@@ -283,11 +284,10 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("students", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="students-mobile" 
-                  className={`cursor-pointer font-medium text-sm leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="students-mobile"
+                  className={`cursor-pointer font-medium text-sm leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Students
                 </Label>
@@ -299,11 +299,10 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("teachers", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="teachers-mobile" 
-                  className={`cursor-pointer font-medium text-sm leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="teachers-mobile"
+                  className={`cursor-pointer font-medium text-sm leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Teachers
                 </Label>
@@ -315,16 +314,26 @@ const Announcements = () => {
                   onCheckedChange={(checked) => handleRecipientChange("parents", checked)}
                   disabled={formData.recipients.all}
                 />
-                <Label 
-                  htmlFor="parents-mobile" 
-                  className={`cursor-pointer font-medium text-sm leading-tight ${
-                    formData.recipients.all ? 'text-muted-foreground' : ''
-                  }`}
+                <Label
+                  htmlFor="parents-mobile"
+                  className={`cursor-pointer font-medium text-sm leading-tight ${formData.recipients.all ? 'text-muted-foreground' : ''
+                    }`}
                 >
                   Parents
                 </Label>
               </div>
             </div>
+          </div>
+
+          <div className="flex items-center space-x-3 p-4 bg-yellow-500/5 rounded-lg border border-yellow-500/20">
+            <Checkbox
+              id="isPinned"
+              checked={formData.isPinned}
+              onCheckedChange={(checked) => handleFormChange("isPinned", checked)}
+            />
+            <Label htmlFor="isPinned" className="cursor-pointer font-bold text-yellow-600 flex items-center gap-2">
+              Pin this announcement to top
+            </Label>
           </div>
 
           <Button onClick={handleSubmit} className="w-full h-10 sm:h-12 text-base sm:text-lg">
@@ -339,7 +348,7 @@ const Announcements = () => {
         <h2 className="text-lg sm:text-xl md:text-2xl font-semibold text-foreground mb-4 md:mb-6">
           Recent Announcements
         </h2>
-        
+
         {announcements.length === 0 ? (
           <Card className="p-8 sm:p-12 text-center">
             <p className="text-lg sm:text-xl text-muted-foreground">
@@ -359,20 +368,21 @@ const Announcements = () => {
                     <Megaphone className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-base sm:text-lg md:text-xl leading-tight mb-1 sm:mb-2">
+                    <div className="flex items-center gap-2 mb-1 sm:mb-2 text-base sm:text-lg md:text-xl font-bold leading-tight">
                       {announcement.title}
-                    </h3>
+                      {announcement.isPinned && <Badge className="bg-yellow-500 text-white border-0">PINNED</Badge>}
+                    </div>
                     <p className="text-sm sm:text-base text-muted-foreground line-clamp-2 mb-3 md:mb-4 leading-relaxed">
-                      {announcement.description}
+                      {announcement.description || announcement.message}
                     </p>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                       <div className="flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground">
                         <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
-                        <span>{announcement.timestamp}</span>
+                        <span>{new Date(announcement.createdAt || announcement.issuedDate).toLocaleString()}</span>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <Users className="w-3 h-3 sm:w-4 sm:h-4 text-muted-foreground" />
-                        {announcement.recipients.map((recipient) => (
+                        {(Array.isArray(announcement.recipients) ? announcement.recipients : [announcement.recipients]).map((recipient) => (
                           <Badge
                             key={recipient}
                             variant="secondary"
@@ -399,7 +409,7 @@ const Announcements = () => {
               Announcement Details
             </DialogTitle>
           </DialogHeader>
-          
+
           {selectedAnnouncement && (
             <div className="space-y-4 md:space-y-6">
               <div>
@@ -426,7 +436,7 @@ const Announcements = () => {
                     Sent To
                   </Label>
                   <div className="flex flex-wrap gap-2 mt-2">
-                    {selectedAnnouncement.recipients.map((recipient) => (
+                    {(Array.isArray(selectedAnnouncement.recipients) ? selectedAnnouncement.recipients : [selectedAnnouncement.recipients]).map((recipient) => (
                       <Badge
                         key={recipient}
                         variant="secondary"
@@ -442,15 +452,15 @@ const Announcements = () => {
                     Created Time
                   </Label>
                   <p className="text-sm sm:text-base md:text-lg text-foreground mt-2">
-                    {selectedAnnouncement.timestamp}
+                    {new Date(selectedAnnouncement.createdAt || selectedAnnouncement.issuedDate).toLocaleString()}
                   </p>
                 </div>
               </div>
             </div>
           )}
-          
+
           <DialogFooter>
-            <Button 
+            <Button
               onClick={() => setDetailDialogOpen(false)}
               className="w-full sm:w-auto text-base sm:text-lg h-10 sm:h-12"
             >

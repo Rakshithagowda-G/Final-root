@@ -75,6 +75,13 @@ export function SidebarDemo() {
       ),
     },
     {
+      label: "Exams",
+      href: "/exams",
+      icon: (
+        <FileText className="text-white h-5 w-5 flex-shrink-0" />
+      ),
+    },
+    {
       label: "Profile",
       href: "#",
       icon: (
@@ -111,11 +118,11 @@ export function SidebarDemo() {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [welcome, summary, assignments, announcements, gradeBook, attendance] = await Promise.all([
+        const [welcome, summary, assignments, announcementData, gradeBook, attendance] = await Promise.all([
           getWelcomeData(studentId),
           getHomeSummary(studentId),
           getTopAssignments(studentId),
-          getLatestAnnouncements(studentId),
+          getAnnouncementsDashboard(studentId),
           getGradeBook(studentId),
           getAttendanceOverview(studentId)
         ]);
@@ -124,7 +131,7 @@ export function SidebarDemo() {
           welcome,
           summary,
           assignments,
-          announcements,
+          announcements: announcementData,
           gradeBook,
           attendance
         });

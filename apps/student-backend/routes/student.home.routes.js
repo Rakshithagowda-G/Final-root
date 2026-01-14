@@ -8,8 +8,12 @@ import {
     getGradeBook,
     getPerformance
 } from '../controllers/student.home.controller.js';
+import { requireStudentAuth } from '../middlewares/studentAuth.js';
 
 const router = express.Router();
+
+// Apply auth to all home routes
+router.use(requireStudentAuth);
 
 // 1) Welcome card data
 router.get('/welcome', getWelcomeData);

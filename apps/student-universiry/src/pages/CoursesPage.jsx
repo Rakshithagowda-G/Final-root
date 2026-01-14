@@ -1,8 +1,9 @@
 import React from "react";
 import { DashboardNavbar } from "@/components/ui/dashboard-navbar";
-import { CoursesSection } from "@/components/ui/courses-section";
 import { PageWithSidebar } from "@/components/layouts/PageWithSidebar";
 import { useDarkMode } from "@/contexts/DarkModeContext";
+import { SubjectsSection } from "@/components/ui/subjects-section";
+import { useSearchParams } from "react-router-dom";
 
 export function CoursesPage() {
   return (
@@ -12,9 +13,10 @@ export function CoursesPage() {
   );
 }
 
-// Courses page content with same structure as Dashboard
 const CoursesPageContent = () => {
   const { darkMode } = useDarkMode();
+  const [searchParams] = useSearchParams();
+  const studentId = searchParams.get('studentId') || 'STU001';
 
   return (
     <div className="flex flex-1 min-w-0 h-full p-4 md:p-6">
@@ -31,7 +33,9 @@ const CoursesPageContent = () => {
         <DashboardNavbar />
         {/* Scrollable content area */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-6 relative scrollbar-hide">
-          <CoursesSection />
+          <div className="max-w-[1200px] mx-auto">
+            <SubjectsSection studentId={studentId} />
+          </div>
         </div>
       </div>
     </div>

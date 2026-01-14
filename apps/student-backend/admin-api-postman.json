@@ -1,0 +1,239 @@
+{
+    "info": {
+        "_postman_id": "c7a8b9d0-1234-4a5b-8c9d-0e1f2a3b4c5d",
+        "name": "Admin Management APIs",
+        "description": "Collection for testing Admin management endpoints including User, Class, Subject, and Student management.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "User Management",
+            "item": [
+                {
+                    "name": "Create User",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"passwordHash\": \"hashed_password_here\",\n    \"role\": \"TEACHER\",\n    \"isActive\": true\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/users",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "users"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get All Users",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/users",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "users"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Class Management",
+            "item": [
+                {
+                    "name": "Create Class",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Grade 10\",\n    \"academicYear\": \"2025-2026\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/classes",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "classes"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get All Classes",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/classes",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "classes"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Subject Management",
+            "item": [
+                {
+                    "name": "Create Subject",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Mathematics\",\n    \"classId\": \"{{class_id}}\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/subjects",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "subjects"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get All Subjects",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/subjects",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "subjects"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Student Management",
+            "item": [
+                {
+                    "name": "Create Full Student Profile",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"student\": {\n        \"name\": \"Jane Student\",\n        \"email\": \"jane.student@example.com\",\n        \"phone\": \"9876543210\",\n        \"studentId\": \"STU101\",\n        \"classId\": \"{{class_id}}\"\n    },\n    \"parent\": {\n        \"name\": \"John Parent\",\n        \"email\": \"john.parent@example.com\",\n        \"phone\": \"9123456780\",\n        \"relationship\": \"FATHER\"\n    },\n    \"profile\": {\n        \"gender\": \"FEMALE\",\n        \"dateOfBirth\": \"2012-05-15\",\n        \"profileImageUrl\": \"https://example.com/profile.jpg\",\n        \"address\": {\n            \"country\": \"USA\",\n            \"state\": \"California\",\n            \"city\": \"Los Angeles\",\n            \"pincode\": \"90001\",\n            \"fullAddress\": \"123 Sunny Lane, Hollywood\"\n        }\n    }\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/students",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "students"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Teacher Assignment",
+            "item": [
+                {
+                    "name": "Assign Teacher to Class",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"teacherId\": \"{{teacher_user_id}}\",\n    \"classId\": \"{{class_id}}\",\n    \"subjectId\": \"{{subject_id}}\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/assign-teacher",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "assign-teacher"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:3002",
+            "type": "string"
+        }
+    ]
+}

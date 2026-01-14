@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar";
-import { LayoutDashboard, UserCog, Settings, LogOut, BookOpen, Calendar, ClipboardCheck, FileText, Trophy, CreditCard } from "lucide-react";
+import { LayoutDashboard, UserCog, Settings, LogOut, BookOpen, Calendar, ClipboardCheck, FileText, Trophy, CreditCard, ClipboardList } from "lucide-react";
 import { PiBooksFill } from 'react-icons/pi';
 import { motion } from "framer-motion";
 import { StatsCardsSection } from "@/components/ui/stats-cards-section";
@@ -12,8 +12,11 @@ import { AnnouncementsSection } from "@/components/ui/announcements-section";
 import { UpcomingWebinarCard } from "@/components/ui/upcoming-webinar-card";
 import { GradeBook } from "@/components/ui/grade-book";
 import { ProfilePage } from "@/components/ui/profile-page";
+import { SubjectsSection } from "@/components/ui/subjects-section";
+import { NoDataSection } from "@/components/ui/no-data-section";
 import avatarImage from "@/assets/images/avatar-simmmple.png";
 import { useDarkMode } from "@/contexts/DarkModeContext";
+import { useSearchParams } from "react-router-dom";
 
 export function SidebarDemo() {
   const links = [
@@ -64,6 +67,13 @@ export function SidebarDemo() {
       href: "/attendance",
       icon: (
         <ClipboardCheck className="text-white h-5 w-5 flex-shrink-0" />
+      ),
+    },
+    {
+      label: "Exams",
+      href: "/exams",
+      icon: (
+        <ClipboardList className="text-white h-5 w-5 flex-shrink-0" />
       ),
     },
     {
@@ -172,9 +182,10 @@ export const LogoIcon = () => {
 
 
 // Single white card component
-// Single white card component
 const Dashboard = ({ onProfileClick }) => {
   const { darkMode } = useDarkMode();
+  const [searchParams] = useSearchParams();
+  const studentId = searchParams.get('studentId') || 'STU001';
 
   return (
     <div className="flex flex-1 min-w-0 h-full p-2 sm:p-3 md:p-4 lg:p-2 xl:p-4 2xl:p-6">
@@ -204,7 +215,7 @@ const Dashboard = ({ onProfileClick }) => {
                 <PromoBanner />
               </div>
               <div className="md:col-span-1 min-h-[250px] md:min-h-[280px] lg:min-h-[300px]">
-                <AttendanceChartCard />
+                <NoDataSection title="Attendance" />
               </div>
             </div>
 
@@ -214,14 +225,14 @@ const Dashboard = ({ onProfileClick }) => {
                 <UpcomingWebinarCard />
               </div>
               <div className="xl:col-span-2 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
-                <GradeBook />
+                <NoDataSection title="Results / Grade Book" />
               </div>
             </div>
 
             {/* Bottom Section: Assignments & Announcements */}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 lg:gap-6 w-full">
               <div className="xl:col-span-2 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
-                <AssignmentsList />
+                <NoDataSection title="Assignments" />
               </div>
               <div className="xl:col-span-1 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
                 <AnnouncementsSection />

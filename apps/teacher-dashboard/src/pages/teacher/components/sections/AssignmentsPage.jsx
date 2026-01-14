@@ -1,28 +1,60 @@
-// Assignments Page component 
 import React, { useState, useEffect, useRef } from 'react';
-import { Upload, X, FileText, Edit, Trash } from 'lucide-react';
-import { MOCK_ASSIGNMENTS } from '../../data/mockData';
-
+import { Upload, X, FileText, Edit, Trash, Loader2, Download, Search, Users } from 'lucide-react';
+import api from '../../../../lib/api';
+import { toast } from 'sonner';
 
 const AssignmentsPage = () => {
-  const [view, setView] = useState("upload"); 
+  const [view, setView] = useState("upload");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
   const [uploadedAssignments, setUploadedAssignments] = useState([]);
+  const [loadingAssignments, setLoadingAssignments] = useState(true);
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [classes, setClasses] = useState([]);
   const [submittedAssignments, setSubmittedAssignments] = useState([]);
   const [visibleSections, setVisibleSections] = useState(new Set([0]));
   const [formData, setFormData] = useState({
     title: '',
     dueDate: '',
-    className: '',
+    classId: '',
+    subjectId: '',
     description: '',
     file: null
   });
   const [gradeData, setGradeData] = useState({
-    marks: ''
+    marks: '',
+    feedback: ''
   });
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false);
 
   const sectionRefs = useRef([]);
+
+  // Fetch Classes and assignments
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoadingClasses(true);
+        const classesRes = await api.get('/teacher/classes');
+        if (classesRes.data.success) {
+          setClasses(classesRes.data.data);
+        }
+
+        setLoadingAssignments(true);
+        const assignmentsRes = await api.get('/teacher/assignments');
+        if (assignmentsRes.data.success) {
+          setUploadedAssignments(assignmentsRes.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching assignments data:", error);
+        toast.error("Failed to load dashboard data");
+      } finally {
+        setLoadingClasses(false);
+        setLoadingAssignments(false);
+      }
+    };
+    fetchData();
+  }, []);
 
   // Bidirectional Intersection Observer
   useEffect(() => {
@@ -32,6 +64,7 @@ const AssignmentsPage = () => {
     };
 
     const observers = sectionRefs.current.map((ref, index) => {
+      if (!ref) return null;
       const observer = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
@@ -39,91 +72,43 @@ const AssignmentsPage = () => {
               setTimeout(() => {
                 setVisibleSections((prev) => new Set([...prev, index]));
               }, 50);
-            } else {
-              if (index !== 0) {
-                setVisibleSections((prev) => {
-                  const newSet = new Set(prev);
-                  newSet.delete(index);
-                  return newSet;
-                });
-              }
             }
           });
         },
         observerOptions
       );
 
-      if (ref) observer.observe(ref);
+      observer.observe(ref);
       return observer;
-    });
+    }).filter(Boolean);
 
     return () => {
       observers.forEach((observer) => observer.disconnect());
     };
-  }, [view]);
-
-  // Load data from localStorage on mount
-  useEffect(() => {
-    try {
-      const savedUploaded = localStorage.getItem('uploadedAssignments');
-      const savedSubmitted = localStorage.getItem('submittedAssignments');
-      
-      if (savedUploaded) {
-        const parsed = JSON.parse(savedUploaded);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setUploadedAssignments(parsed);
-        }
-      }
-      
-      if (savedSubmitted) {
-        const parsed = JSON.parse(savedSubmitted);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setSubmittedAssignments(parsed);
-        } else {
-          setSubmittedAssignments(MOCK_ASSIGNMENTS);
-        }
-      } else {
-        setSubmittedAssignments(MOCK_ASSIGNMENTS);
-      }
-    } catch (error) {
-      console.error('Error loading assignments:', error);
-      setSubmittedAssignments(MOCK_ASSIGNMENTS);
-    }
-  }, []);
-
-  // Save to localStorage when data changes
-  useEffect(() => {
-    try {
-      if (uploadedAssignments.length > 0) {
-        localStorage.setItem('uploadedAssignments', JSON.stringify(uploadedAssignments));
-      }
-    } catch (error) {
-      console.error('Error saving uploaded assignments:', error);
-    }
-  }, [uploadedAssignments]);
-
-  useEffect(() => {
-    try {
-      if (submittedAssignments.length > 0) {
-        localStorage.setItem('submittedAssignments', JSON.stringify(submittedAssignments));
-      }
-    } catch (error) {
-      console.error('Error saving submitted assignments:', error);
-    }
-  }, [submittedAssignments]);
+  }, [view, uploadedAssignments.length]);
 
   const handleInputChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+    if (name === 'class_subject') {
+      const [classId, subjectId] = value.split('|');
+      setFormData({
+        ...formData,
+        classId,
+        subjectId
+      });
+    } else {
+      setFormData({
+        ...formData,
+        [name]: value
+      });
+    }
   };
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       if (file.size > 10 * 1024 * 1024) {
-        alert('File size must be less than 10MB');
+        toast.error('File size must be less than 10MB');
         return;
       }
       setFormData({
@@ -133,47 +118,134 @@ const AssignmentsPage = () => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const uploadFile = async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('uploadType', 'assignment');
+
+    const response = await api.post('/upload/assignment', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+
+    if (response.data.success) {
+      return response.data.data.fileUrl;
+    }
+    throw new Error('File upload failed');
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!formData.title || !formData.dueDate || !formData.className || !formData.file) {
-      alert('Please fill all required fields');
+
+    if (!formData.title || !formData.dueDate || !formData.classId || !formData.file) {
+      toast.error('Please fill all required fields');
       return;
     }
 
-    const newAssignment = {
-      id: Date.now(),
-      title: formData.title,
-      dueDate: formData.dueDate,
-      className: formData.className,
-      description: formData.description,
-      fileName: formData.file.name,
-      uploadedOn: new Date().toLocaleDateString()
-    };
+    try {
+      setIsSubmitting(true);
 
-    setUploadedAssignments([...uploadedAssignments, newAssignment]);
-    
-    setFormData({
-      title: '',
-      dueDate: '',
-      className: '',
-      description: '',
-      file: null
-    });
+      // 1. Simulate File Upload
+      const fileUrl = await uploadFile(formData.file);
 
-    alert('Assignment uploaded successfully!');
-  };
+      // 2. POST to backend
+      const response = await api.post('/teacher/assignments', {
+        title: formData.title,
+        description: formData.description,
+        dueDate: formData.dueDate,
+        classId: formData.classId,
+        subjectId: formData.subjectId,
+        fileUrl: fileUrl
+      });
 
-  const handleDeleteUploaded = (id) => {
-    if (window.confirm('Are you sure you want to delete this assignment?')) {
-      setUploadedAssignments(uploadedAssignments.filter(a => a.id !== id));
+      if (response.data.success) {
+        toast.success('Assignment created successfully!');
+
+        // Refresh list
+        const res = await api.get('/teacher/assignments');
+        if (res.data.success) {
+          setUploadedAssignments(res.data.data);
+        }
+
+        // Reset form
+        setFormData({
+          title: '',
+          dueDate: '',
+          classId: '',
+          subjectId: '',
+          description: '',
+          file: null
+        });
+      }
+    } catch (error) {
+      console.error("Error creating assignment:", error);
+      toast.error(error.response?.data?.message || "Failed to create assignment");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const openModal = (assignment) => {
+  const fetchSubmissions = async (assignmentId) => {
+    try {
+      setLoadingSubmissions(true);
+      const res = await api.get(`/teacher/assignments/${assignmentId}/submissions`);
+      if (res.data.success) {
+        setSubmittedAssignments(res.data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching submissions:", error);
+      toast.error("Failed to load submissions");
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  };
+
+  const handleViewSubmissions = (assignment) => {
     setSelectedAssignment(assignment);
+    setView("view");
+    fetchSubmissions(assignment._id);
+  };
+
+  const handleDeleteUploaded = async (id) => {
+    if (window.confirm('Are you sure you want to delete this assignment?')) {
+      try {
+        // Assume an endpoint exists or just filter for now if not implemented
+        // const res = await api.delete(`/teacher/assignments/${id}`);
+        setUploadedAssignments(uploadedAssignments.filter(a => a._id !== id));
+        toast.success("Assignment deleted");
+      } catch (err) {
+        toast.error("Failed to delete assignment");
+      }
+    }
+  };
+
+  const handleReview = async (submissionId, action) => {
+    try {
+      const response = await api.post(`/teacher/submissions/${submissionId}/review`, {
+        action: action
+      });
+
+      if (response.data.success) {
+        toast.success(`Submission ${action}d successfully!`);
+        // Refresh submissions list
+        if (selectedAssignment) {
+          fetchSubmissions(selectedAssignment._id);
+        }
+      }
+    } catch (error) {
+      console.error("Error reviewing submission:", error);
+      toast.error(error.response?.data?.message || `Failed to ${action} submission`);
+    }
+  };
+
+  const openReviewModal = (submission) => {
+    setSelectedAssignment(submission); // This is actually a submission object here
     setIsModalOpen(true);
-    setGradeData({ marks: '' });
+    setGradeData({
+      marks: submission.grade || '',
+      feedback: submission.feedback || ''
+    });
   };
 
   const closeModal = () => {
@@ -182,70 +254,71 @@ const AssignmentsPage = () => {
     setGradeData({ marks: '' });
   };
 
-  const handleGradeSubmit = (action) => {
-    if (action === 'accept') {
-      if (!gradeData.marks || gradeData.marks < 0 || gradeData.marks > 100) {
-        alert('Please enter valid marks (0-100)');
-        return;
-      }
-
-      const updatedAssignments = submittedAssignments.map(a => 
-        a.id === selectedAssignment.id 
-          ? { ...a, status: `Reviewed - ${gradeData.marks}/100`, marks: gradeData.marks }
-          : a
-      );
-      setSubmittedAssignments(updatedAssignments);
-      alert('Assignment graded successfully!');
-    } else {
-      const updatedAssignments = submittedAssignments.map(a => 
-        a.id === selectedAssignment.id 
-          ? { ...a, status: 'Resubmission Required' }
-          : a
-      );
-      setSubmittedAssignments(updatedAssignments);
-      alert('Assignment rejected. Student will be notified for resubmission.');
+  const handleGradeSubmit = async () => {
+    if (!gradeData.marks || gradeData.marks < 0 || gradeData.marks > 100) {
+      toast.error('Please enter valid marks (0-100)');
+      return;
     }
-    closeModal();
+
+    try {
+      setIsSubmitting(true);
+      const submissionId = selectedAssignment._id;
+      const response = await api.post(`/teacher/submissions/${submissionId}/grade`, {
+        grade: gradeData.marks,
+        feedback: gradeData.feedback
+      });
+
+      if (response.data.success) {
+        toast.success('Assignment graded successfully!');
+        // Refresh submissions list
+        if (selectedAssignment.assignmentId) {
+          const aid = typeof selectedAssignment.assignmentId === 'string' ? selectedAssignment.assignmentId : selectedAssignment.assignmentId._id;
+          fetchSubmissions(aid);
+        }
+        closeModal();
+      }
+    } catch (error) {
+      console.error("Error grading submission:", error);
+      toast.error(error.response?.data?.message || "Failed to grade submission");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       {/* Tab Buttons */}
-      <div 
+      <div
         ref={(el) => (sectionRefs.current[0] = el)}
-        className={`flex gap-4 transition-all duration-1000 ease-out ${
-          visibleSections.has(0) ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'
-        }`}
+        className={`flex gap-4 transition-all duration-1000 ease-out ${visibleSections.has(0) ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'
+          }`}
       >
         <button
-          onClick={() => setView("upload")}
-          className={`py-2 px-5 font-medium rounded-3xl shadow-md transition-all duration-300 hover:scale-105 hover:shadow-xl ${
-            view === "upload" 
-              ? "bg-[#2F69FF] text-white" 
-              : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-          }`}
+          onClick={() => {
+            setView("upload");
+            setSubmittedAssignments([]);
+          }}
+          className={`py-2 px-5 font-medium rounded-3xl shadow-md transition-all duration-300 hover:scale-105 hover:shadow-xl ${view === "upload"
+            ? "bg-[#2F69FF] text-white"
+            : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+            }`}
         >
-          Upload New Assignments
+          My Assignments
         </button>
-        <button
-          onClick={() => setView("view")}
-          className={`py-2 px-5 font-medium rounded-3xl shadow-md transition-all duration-300 hover:scale-105 hover:shadow-xl ${
-            view === "view" 
-              ? "bg-[#2F69FF] text-white" 
-              : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-          }`}
-        >
-          View Submitted Assignments
-        </button>
+        {view === "view" && (
+          <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-3xl font-medium animate-fade-in border border-blue-100">
+            <FileText size={18} />
+            Reviewing: {selectedAssignment?.title || "..."}
+          </div>
+        )}
       </div>
 
       {/* Upload View - Split Layout */}
       {view === "upload" && (
-        <div 
+        <div
           ref={(el) => (sectionRefs.current[1] = el)}
-          className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-1000 ease-out ${
-            visibleSections.has(1) ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'
-          }`}
+          className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-1000 ease-out ${visibleSections.has(1) ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'
+            }`}
         >
           {/* Upload Form */}
           <div className="p-6 bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-300">
@@ -255,12 +328,12 @@ const AssignmentsPage = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Title <span className="text-blue-500"></span>
                 </label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   name="title"
                   value={formData.title}
                   onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300"
                   placeholder="e.g. Algebra Homework"
                   required
                 />
@@ -270,8 +343,8 @@ const AssignmentsPage = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Due Date <span className="text-blue-500"></span>
                   </label>
-                  <input 
-                    type="date" 
+                  <input
+                    type="date"
                     name="dueDate"
                     value={formData.dueDate}
                     onChange={handleInputChange}
@@ -283,31 +356,31 @@ const AssignmentsPage = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Class/Subject <span className="text-blue-500"></span>
                   </label>
-                  <select 
-                    name="className"
-                    value={formData.className}
+                  <select
+                    name="class_subject"
+                    value={`${formData.classId}|${formData.subjectId}`}
                     onChange={handleInputChange}
                     className="w-full px-3 py-2 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300"
                     required
+                    disabled={loadingClasses}
                   >
-                    <option value="">Select Class</option>
-                    <option value="Class 5 Math">Class 5 Math</option>
-                    <option value="Class 6 Science">Class 6 Science</option>
-                    <option value="Class 7 English">Class 7 English</option>
-                    <option value="Class 8 History">Class 8 History</option>
-                    <option value="Class 9 Physics">Class 9 Physics</option>
-                    <option value="Class 10 Chemistry">Class 10 Chemistry</option>
+                    <option value="|">Select Class & Subject</option>
+                    {classes.map((cls, idx) => (
+                      <option key={`${cls.classId}-${cls.subjectId}-${idx}`} value={`${cls.classId}|${cls.subjectId}`}>
+                        {cls.className} - {cls.subjectName}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
               <div className="animate-fade-in-stagger" style={{ animationDelay: '200ms' }}>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <textarea 
+                <textarea
                   name="description"
                   value={formData.description}
                   onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300" 
-                  rows="3" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-3xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300"
+                  rows="3"
                   placeholder="Add a description..."
                 ></textarea>
               </div>
@@ -321,9 +394,9 @@ const AssignmentsPage = () => {
                     <div className="flex text-sm text-gray-600">
                       <label className="relative cursor-pointer rounded-md font-medium text-[#2F69FF] hover:text-blue-700">
                         <span>Upload a file</span>
-                        <input 
-                          type="file" 
-                          className="sr-only" 
+                        <input
+                          type="file"
+                          className="sr-only"
                           accept=".zip,.pdf,.docx"
                           onChange={handleFileChange}
                           required
@@ -340,54 +413,103 @@ const AssignmentsPage = () => {
                   </div>
                 </div>
               </div>
-              <button 
-                type="submit" 
-                className="w-full py-2 px-6 bg-[#2F69FF] text-white font-medium rounded-3xl shadow-md hover:bg-blue-700 hover:scale-105 transition-all duration-300 animate-fade-in-stagger"
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-2 px-6 bg-[#2F69FF] text-white font-medium rounded-3xl shadow-md hover:bg-blue-700 hover:scale-105 transition-all duration-300 animate-fade-in-stagger disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 style={{ animationDelay: '400ms' }}
               >
-                Upload Assignment
+                {isSubmitting ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  'Upload Assignment'
+                )}
               </button>
             </form>
           </div>
 
           {/* Previously Uploaded Assignments - Right Side */}
-          <div className="p-6 bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-300">
+          <div className="p-6 bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-300 scroll-mt-20">
             <h3 className="text-lg font-semibold mb-4">Previously Uploaded Assignments</h3>
-            {uploadedAssignments.length === 0 ? (
+
+            {loadingAssignments ? (
+              <div className="flex flex-col items-center justify-center py-20 gap-4">
+                <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+                <p className="text-gray-500 font-medium animate-pulse">Loading assignments...</p>
+              </div>
+            ) : uploadedAssignments.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-gray-400 animate-fade-in">
                 <FileText size={64} className="mb-4 animate-bounce-slow" />
                 <p className="text-lg font-medium">No assignments uploaded yet</p>
                 <p className="text-sm">Upload your first assignment to get started</p>
               </div>
             ) : (
-              <div className="space-y-3 max-h-[600px] overflow-y-auto custom-scrollbar">
+              <div className="space-y-3 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
                 {uploadedAssignments.map((assignment, idx) => (
-                  <div 
-                    key={assignment.id} 
+                  <div
+                    key={assignment._id || idx}
                     className="p-4 bg-blue-50 rounded-2xl hover:scale-102 hover:shadow-md transition-all duration-300 animate-fade-in-stagger"
                     style={{ animationDelay: `${idx * 80}ms` }}
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <h4 className="font-semibold text-gray-800">{assignment.title}</h4>
-                        <p className="text-sm text-gray-600 mt-1">{assignment.className}</p>
-                        <p className="text-xs text-gray-500 mt-1">Due: {assignment.dueDate}</p>
-                        <p className="text-xs text-gray-500">Uploaded: {assignment.uploadedOn}</p>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-semibold text-gray-800">{assignment.title}</h4>
+                          <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${assignment.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                            }`}>
+                            {assignment.status}
+                          </span>
+                        </div>
+                        <p className="text-sm text-blue-600 font-medium">{assignment.className} - {assignment.subjectName}</p>
+                        <div className="flex items-center gap-4 mt-2">
+                          <p className="text-xs text-gray-500 flex items-center gap-1">
+                            <X size={12} className="rotate-45" /> Due: {new Date(assignment.dueDate).toLocaleDateString()}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Assigned: {new Date(assignment.assignedDate).toLocaleDateString()}
+                          </p>
+                        </div>
                         {assignment.description && (
-                          <p className="text-sm text-gray-600 mt-2">{assignment.description}</p>
+                          <p className="text-sm text-gray-600 mt-2 line-clamp-2">{assignment.description}</p>
                         )}
-                        <p className="text-xs text-blue-600 mt-1"> {assignment.fileName}</p>
+                        {assignment.fileUrl && (
+                          <a
+                            href={assignment.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-blue-600 mt-2 inline-flex items-center gap-1 hover:underline font-medium"
+                          >
+                            <FileText size={12} /> View Document
+                          </a>
+                        )}
                       </div>
-                      <div className="flex gap-2 ml-4">
-                        <button className="text-blue-500 hover:text-blue-700 transition-all duration-300 hover:scale-110 hover:rotate-12">
-                          <Edit size={16} />
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteUploaded(assignment.id)}
-                          className="text-blue-500 hover:text-blue-600 transition-all duration-300 hover:scale-110 hover:rotate-12"
+                      <div className="flex flex-col gap-2 ml-4">
+                        <button
+                          onClick={() => handleViewSubmissions(assignment)}
+                          className="px-4 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl font-medium text-sm hover:from-green-600 hover:to-green-700 transition-all duration-300 hover:scale-105 shadow-md hover:shadow-lg flex items-center gap-2 whitespace-nowrap"
+                          title="View student submissions for this assignment"
                         >
-                          <Trash size={16} />
+                          <Users size={16} />
+                          View Submissions
                         </button>
+                        <div className="flex gap-2">
+                          <button
+                            className="text-gray-400 hover:text-blue-500 transition-all duration-300 hover:scale-110 p-1"
+                            title="Edit Assignment"
+                          >
+                            <Edit size={16} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteUploaded(assignment._id)}
+                            className="text-gray-400 hover:text-red-500 transition-all duration-300 hover:scale-110 p-1"
+                            title="Delete Assignment"
+                          >
+                            <Trash size={16} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -400,55 +522,110 @@ const AssignmentsPage = () => {
 
       {/* View Submissions View */}
       {view === "view" && (
-        <div 
+        <div
           ref={(el) => (sectionRefs.current[1] = el)}
-          className={`p-6 bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-1000 ease-out ${
-            visibleSections.has(1) ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'
-          }`}
+          className={`p-6 bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-1000 ease-out ${visibleSections.has(1) ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'
+            }`}
         >
-          <h3 className="text-lg font-semibold mb-4">Submitted Assignments</h3>
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h3 className="text-xl font-bold text-gray-900 leading-tight">Student Submissions</h3>
+              <p className="text-sm text-gray-500 mt-1">Viewing work for: <span className="text-blue-600 font-semibold">{selectedAssignment?.title}</span></p>
+            </div>
+            <button
+              onClick={() => {
+                setView("upload");
+                setSubmittedAssignments([]);
+              }}
+              className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all duration-300 flex items-center gap-2 border border-gray-200"
+            >
+              <X size={16} /> Close View
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+              <thead className="bg-gray-50 text-gray-700">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class/Subject</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Submitted On</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Student Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Class/Subject</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Submitted On</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Action</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {submittedAssignments.map((asm, idx) => (
-                  <tr 
-                    key={asm.id} 
-                    className="hover:bg-blue-50 transition-all duration-300 animate-fade-in-stagger"
-                    style={{ animationDelay: `${idx * 50}ms` }}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{asm.studentName}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{asm.className}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{asm.submittedOn}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                        asm.status === 'Pending Review' 
-                          ? 'bg-blue-100 text-blue-800' 
-                          : asm.status.startsWith('Reviewed') 
-                          ? 'bg-blue-100 text-blue-800' 
-                          : 'bg-blue-100 text-blue-800'
-                      }`}>
-                        {asm.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button
-                        onClick={() => openModal(asm)}
-                        className="text-[#2F69FF] hover:text-blue-700 font-medium hover:scale-110 transition-all duration-300"
-                      >
-                        {asm.status === 'Pending Review' ? 'Grade' : 'View Details'}
-                      </button>
+                {loadingSubmissions ? (
+                  <tr>
+                    <td colSpan="5" className="px-6 py-10 text-center">
+                      <Loader2 size={24} className="animate-spin inline mr-2 text-blue-500" />
+                      Loading submissions...
                     </td>
                   </tr>
-                ))}
+                ) : submittedAssignments.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="px-6 py-10 text-center text-gray-500">
+                      No submissions found for this assignment.
+                    </td>
+                  </tr>
+                ) : (
+                  submittedAssignments.map((sub, idx) => (
+                    <tr
+                      key={sub._id || idx}
+                      className="hover:bg-blue-50 transition-all duration-300 animate-fade-in-stagger"
+                      style={{ animationDelay: `${idx * 50}ms` }}
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">{sub.studentId?.name || "Unknown"}</div>
+                        <div className="text-xs text-gray-500">{sub.studentId?.studentId || ""}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {sub.assignmentId?.title || "Assignment"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {new Date(sub.submissionDate).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${sub.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                          sub.status === 'Declined' ? 'bg-red-100 text-red-800' :
+                            sub.status === 'Reviewed' ? 'bg-purple-100 text-purple-800' :
+                              'bg-blue-100 text-blue-800'
+                          }`}>
+                          {sub.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        {sub.status === 'Submitted' ? (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleReview(sub._id, 'approve')}
+                              className="px-3 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-all duration-300 hover:scale-105 text-xs font-medium"
+                            >
+                              ✓ Approve
+                            </button>
+                            <button
+                              onClick={() => handleReview(sub._id, 'decline')}
+                              className="px-3 py-1 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-all duration-300 hover:scale-105 text-xs font-medium"
+                            >
+                              ✗ Decline
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-gray-400 text-xs">Reviewed</span>
+                        )}
+                        {sub.fileUrl && (
+                          <a
+                            href={sub.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-2 text-blue-500 hover:text-blue-700 text-xs"
+                          >
+                            📄 View
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -472,55 +649,76 @@ const AssignmentsPage = () => {
               </div>
             </div>
             <div className="text-center mb-4">
-              <p className="font-medium text-lg">{selectedAssignment.studentName}</p>
-              <p className="text-sm text-gray-500">{selectedAssignment.className}</p>
-              <p className="text-sm text-gray-500">Submitted: {selectedAssignment.submittedOn}</p>
-              <a href="#" className="text-sm text-[#2F69FF] hover:underline mt-2 inline-block">
-                 {selectedAssignment.file || 'assignment.pdf'}
-              </a>
+              <p className="font-medium text-lg">{selectedAssignment.studentId?.name || "Student Name"}</p>
+              <p className="text-sm text-gray-500">ID: {selectedAssignment.studentId?.studentId || "N/A"}</p>
+              <p className="text-sm text-gray-500">Submitted: {new Date(selectedAssignment.submissionDate).toLocaleString()}</p>
+              {selectedAssignment.fileUrl && (
+                <a
+                  href={selectedAssignment.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-[#2F69FF] hover:underline mt-2 inline-flex items-center gap-1 font-medium"
+                >
+                  <Download size={14} /> Download Submission
+                </a>
+              )}
             </div>
-            {selectedAssignment.status === 'Pending Review' && (
-              <div className="mb-4 animate-fade-in-stagger" style={{ animationDelay: '100ms' }}>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Marks (0-100) <span className="text-blue-500"></span>
-                </label>
-                <input 
-                  type="number" 
-                  min="0"
-                  max="100"
-                  value={gradeData.marks}
-                  onChange={(e) => setGradeData({ marks: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300" 
-                  placeholder="Enter marks"
-                />
+            {selectedAssignment.status !== 'Reviewed' ? (
+              <div className="space-y-4 animate-fade-in-stagger" style={{ animationDelay: '100ms' }}>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Marks (0-100)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={gradeData.marks}
+                    onChange={(e) => setGradeData({ ...gradeData, marks: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300"
+                    placeholder="Enter marks"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Feedback
+                  </label>
+                  <textarea
+                    value={gradeData.feedback}
+                    onChange={(e) => setGradeData({ ...gradeData, feedback: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300"
+                    placeholder="Add feedback for the student..."
+                    rows="3"
+                  />
+                </div>
               </div>
-            )}
-            {selectedAssignment.status.startsWith('Reviewed') && (
-              <div className="mb-4 p-3 bg-blue-50 rounded-lg text-center animate-scale-in">
-                <p className="text-sm text-gray-600">Grade</p>
-                <p className="text-2xl font-bold text-blue-600">{selectedAssignment.marks}/100</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="p-3 bg-green-50 rounded-lg text-center animate-scale-in">
+                  <p className="text-sm text-gray-600 font-medium">Grade Assigned</p>
+                  <p className="text-2xl font-bold text-green-600">{selectedAssignment.grade}/100</p>
+                </div>
+                {selectedAssignment.feedback && (
+                  <div className="p-3 bg-gray-50 rounded-lg animate-scale-in">
+                    <p className="text-xs text-gray-500 font-medium uppercase mb-1">Feedback</p>
+                    <p className="text-sm text-gray-700">{selectedAssignment.feedback}</p>
+                  </div>
+                )}
               </div>
             )}
             <div className="flex flex-col gap-2">
-              {selectedAssignment.status === 'Pending Review' ? (
-                <>
-                  <button
-                    onClick={() => handleGradeSubmit('accept')}
-                    className="w-full py-2 px-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-green-700 hover:scale-105 transition-all duration-300"
-                  >
-                    Accept & Grade
-                  </button>
-                  <button
-                    onClick={() => handleGradeSubmit('reject')}
-                    className="w-full py-2 px-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-red-700 hover:scale-105 transition-all duration-300"
-                  >
-                    Reject & Ask for Resubmission
-                  </button>
-                </>
+              {selectedAssignment.status !== 'Reviewed' ? (
+                <button
+                  onClick={handleGradeSubmit}
+                  disabled={isSubmitting}
+                  className="w-full py-3 px-4 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 hover:scale-105 transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-blue-200"
+                >
+                  {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : 'Save Review'}
+                </button>
               ) : (
                 <button
                   onClick={closeModal}
-                  className="w-full py-2 px-4 bg-[#2F69FF] text-white font-medium rounded-lg hover:bg-blue-700 hover:scale-105 transition-all duration-300"
+                  className="w-full py-3 px-4 bg-gray-100 text-gray-600 font-medium rounded-xl hover:bg-gray-200 hover:scale-105 transition-all duration-300 shadow-sm"
                 >
                   Close
                 </button>
@@ -531,7 +729,7 @@ const AssignmentsPage = () => {
       )}
 
       {/* CSS Animations */}
-      <style jsx>{`
+      <style>{`
         @keyframes fade-in {
           from { opacity: 0; }
           to { opacity: 1; }

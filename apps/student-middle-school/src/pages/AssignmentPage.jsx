@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { PageWithSidebar } from '../components/layouts/PageWithSidebar';
 import { DashboardNavbar } from '../components/ui/dashboard-navbar';
 import { useDarkMode } from '../contexts/DarkModeContext';
-import { FileText, Clock, CheckCircle, AlertCircle, Upload } from 'lucide-react';
-import { getAssignmentSummary, getAssignments, getSubmitTodayAssignments, getWelcomeData } from '../lib/api';
+import { FileText, Clock, CheckCircle, AlertCircle, Upload, Download } from 'lucide-react';
+import { getAssignmentSummary, getAssignments, getSubmitTodayAssignments, getWelcomeData, submitAssignment, getDownloadUrl } from '../lib/api';
 
 const AssignmentPage = () => {
   const { darkMode } = useDarkMode();
@@ -21,59 +21,91 @@ const AssignmentPage = () => {
   const [studentName, setStudentName] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [submittingId, setSubmittingId] = useState(null);
+
+  const fetchAssignments = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [summaryData, assignmentsData, submitTodayData, welcomeData] = await Promise.all([
+        getAssignmentSummary(studentId),
+        getAssignments(studentId),
+        getSubmitTodayAssignments(studentId),
+        getWelcomeData(studentId)
+      ]);
+
+      setSummary(summaryData || { total: 0, pending: 0, submitted: 0, overdue: 0 });
+      setAssignments(Array.isArray(assignmentsData) ? assignmentsData : []);
+      setSubmitTodayList(Array.isArray(submitTodayData) ? submitTodayData : []);
+      setStudentName(welcomeData?.fullName || '');
+    } catch (error) {
+      console.error('Error fetching assignments:', error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchAssignments = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const [summaryData, assignmentsData, submitTodayData, welcomeData] = await Promise.all([
-          getAssignmentSummary(studentId),
-          getAssignments(studentId),
-          getSubmitTodayAssignments(studentId),
-          getWelcomeData(studentId)
-        ]);
-
-        console.log('Summary:', summaryData);
-        console.log('Assignments:', assignmentsData);
-        console.log('Submit Today:', submitTodayData);
-
-        setSummary(summaryData || { total: 0, pending: 0, submitted: 0, overdue: 0 });
-        setAssignments(Array.isArray(assignmentsData) ? assignmentsData : []);
-        setSubmitTodayList(Array.isArray(submitTodayData) ? submitTodayData : []);
-        setStudentName(welcomeData?.fullName || '');
-      } catch (error) {
-        console.error('Error fetching assignments:', error);
-        setError(error.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchAssignments();
   }, [studentId]);
 
-  // Handle file selection
-  const handleFileChange = (event) => {
+  // Handle file selection and submission
+  const handleFileChange = async (event) => {
     const file = event.target.files[0];
-    if (file && currentAssignmentId) {
-      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-      const allowedExtensions = ['.pdf', '.doc', '.docx'];
-      const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+    if (!file || !currentAssignmentId) return;
 
-      if (allowedTypes.includes(file.type) || allowedExtensions.includes(fileExtension)) {
-        setSelectedFiles(prev => ({
-          ...prev,
-          [currentAssignmentId]: file
-        }));
-        alert(`File "${file.name}" selected successfully! Click Submit again to upload.`);
-      } else {
-        alert('Please select only PDF or DOC/DOCX files.');
-        event.target.value = '';
-      }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File size must be less than 10MB');
+      return;
     }
-    setCurrentAssignmentId(null);
+
+    try {
+      setSubmittingId(currentAssignmentId);
+
+      // Upload file to backend
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('uploadType', 'submission');
+
+      const uploadResponse = await fetch('http://localhost:3002/api/upload/submission', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      });
+
+      if (!uploadResponse.ok) {
+        throw new Error('File upload failed');
+      }
+
+      const uploadData = await uploadResponse.json();
+      const fileUrl = uploadData.data.fileUrl;
+
+      await submitAssignment(currentAssignmentId, fileUrl, studentId);
+
+      alert('Assignment submitted successfully!');
+      fetchAssignments(); // Refresh list
+    } catch (err) {
+      console.error('Error submitting:', err);
+      alert(err.message || 'Failed to submit assignment');
+    } finally {
+      setSubmittingId(null);
+      setCurrentAssignmentId(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleDownload = async (assignmentId) => {
+    try {
+      const data = await getDownloadUrl(assignmentId, studentId);
+      if (data.fileUrl) {
+        window.open(data.fileUrl, '_blank');
+      }
+    } catch (err) {
+      console.error('Error downloading:', err);
+      alert('Failed to download assignment file');
+    }
   };
 
   // Handle submit button click
@@ -90,23 +122,6 @@ const AssignmentPage = () => {
   const formatDueDate = (dateString) => {
     if (!dateString) return 'No due date';
     const date = new Date(dateString);
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    // Reset time parts for comparison
-    today.setHours(0, 0, 0, 0);
-    tomorrow.setHours(0, 0, 0, 0);
-    date.setHours(0, 0, 0, 0);
-
-    if (date.getTime() === today.getTime()) return 'Today';
-    if (date.getTime() === tomorrow.getTime()) return 'Tomorrow';
-
-    const diffTime = date.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays > 0 && diffDays <= 7) return `${diffDays} days`;
-
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
@@ -238,6 +253,19 @@ const AssignmentPage = () => {
                               <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
                                 {assignment.subject}
                               </span>
+                              {assignment.status === 'Reviewed' && (
+                                <div className={`mt-2 p-2 rounded-lg border ${darkMode ? 'bg-purple-900/20 border-purple-800' : 'bg-purple-50 border-purple-100'}`}>
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <CheckCircle className="w-3.5 h-3.5 text-purple-600" />
+                                    <span className="text-[10px] font-bold text-purple-600 uppercase">Grade: {assignment.grade}/100</span>
+                                  </div>
+                                  {assignment.feedback && (
+                                    <p className={`text-[10px] ${darkMode ? 'text-gray-400' : 'text-gray-600'} italic`}>
+                                      "{assignment.feedback}"
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -252,20 +280,27 @@ const AssignmentPage = () => {
                                   {assignment.status}
                                 </span>
                                 <button
+                                  disabled={submittingId === assignment.assignmentId}
                                   onClick={() => handleSubmitClick(assignment.assignmentId)}
-                                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
                                 >
-                                  Submit
+                                  {submittingId === assignment.assignmentId ? 'Submitting...' : 'Submit'}
                                 </button>
                               </>
                             ) : (
-                              <span className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-semibold ${darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-600'}`}>
+                              <span className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs font-semibold ${assignment.status === 'Reviewed'
+                                ? (darkMode ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-600')
+                                : (darkMode ? 'bg-green-500/20 text-green-400' : 'bg-green-100 text-green-600')
+                                }`}>
                                 <CheckCircle className="w-3.5 h-3.5" />
-                                Submitted
+                                {assignment.status}
                               </span>
                             )}
-                            <button className={`p-1.5 sm:p-2 rounded-lg ${darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'} transition-colors`}>
-                              <Upload className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
+                            <button
+                              onClick={() => handleDownload(assignment.assignmentId)}
+                              className={`p-1.5 sm:p-2 rounded-lg ${darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100'} transition-colors`}
+                            >
+                              <Download className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
                             </button>
                           </div>
                         </div>

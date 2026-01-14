@@ -23,7 +23,7 @@ export default function AttendanceRate({ rate, monthlyData }) {
 
     return {
       ...defaultMonth,
-      rate: apiData ? apiData.percentage : defaultMonth.rate,
+      rate: apiData ? apiData.attendancePercentage : defaultMonth.rate,
     };
   });
 

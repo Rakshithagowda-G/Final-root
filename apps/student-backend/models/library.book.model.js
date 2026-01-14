@@ -63,7 +63,6 @@ const libraryBookSchema = new mongoose.Schema({
 // Index for faster queries
 libraryBookSchema.index({ educationLevel: 1 });
 libraryBookSchema.index({ subject: 1 });
-libraryBookSchema.index({ bookId: 1 });
 
 const LibraryBook = mongoose.model('LibraryBook', libraryBookSchema);
 

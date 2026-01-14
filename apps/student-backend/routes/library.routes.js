@@ -1,12 +1,24 @@
 import express from 'express';
 import * as libraryController from '../controllers/library.controller.js';
+import * as noteController from '../controllers/note.controller.js';
+
+import { requireStudentAuth } from '../middlewares/studentAuth.js';
 
 const router = express.Router();
+
+// Protect all routes
+router.use(requireStudentAuth);
 
 /**
  * E-Library Routes
  * Base path: /api/student/library
  */
+
+// Note Routes (E-Library)
+router.get('/notes/subjects', noteController.getStudentLibrarySubjects);
+router.get('/subjects/:subjectId/chapters', noteController.getStudentChapters);
+router.get('/chapters/:chapterName/notes', noteController.getStudentNotes);
+router.get('/notes/download/:noteId', noteController.downloadNote);
 
 // Get all books for an education level
 router.get('/books', libraryController.getLibraryBooks);

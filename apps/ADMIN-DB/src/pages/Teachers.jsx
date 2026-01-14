@@ -1,361 +1,209 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import api from "@/lib/axios";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Search,
+  Users,
+  Loader2,
+  Plus,
   Mail,
   Phone,
-  Award,
-  UserPlus,
-  Users as UsersIcon,
-  ChevronDown,
+  BookOpen,
+  ChevronRight,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuGroup,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import TeacherDetailDialog from "@/components/TeacherDetailDialog";
+import { toast } from "sonner";
 
 const Teachers = () => {
+  const navigate = useNavigate();
   const [teachers, setTeachers] = useState([]);
-  const [selectedClass, setSelectedClass] = useState("");
-  const [selectedTeacher, setSelectedTeacher] = useState(null);
-  const [detailDialogOpen, setDetailDialogOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [expandedGroups, setExpandedGroups] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Extract unique classes from teachers (numerical sort)
-  const classes = Array.from(
-    new Set(
-      teachers.length > 0
-        ? teachers.flatMap((teacher) => teacher.assignedClasses)
-        : []
-    )
-  ).sort((a, b) => {
-    const numA = parseInt(a.match(/\d+/)?.[0] || 0);
-    const numB = parseInt(b.match(/\d+/)?.[0] || 0);
-    return numA - numB;
-  });
-
-  // Group classes: 1-5 and 6-12
-  const lowerClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
-    return num >= 1 && num <= 5;
-  });
-  const upperClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
-    return num >= 6;
-  });
-
-  // Toggle group expansion
-  const toggleGroup = (group) => {
-    setExpandedGroups(prev => ({
-      ...prev,
-      [group]: !prev[group]
-    }));
+  const fetchTeachers = async () => {
+    try {
+      setLoading(true);
+      const response = await api.get("/admin/teachers");
+      if (response.data.success) {
+        setTeachers(response.data.data);
+      }
+    } catch (error) {
+      console.error("Error fetching teachers:", error);
+      toast.error(error.response?.data?.message || "Failed to load teachers list");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    setTeachers([
-      {
-        id: 1,
-        teacherId: "TCH-2024-001",
-        nationalId: "AADHAAR-1234-5678-9012",
-        name: "Dr. Sarah Johnson",
-        email: "sarah.johnson@lms.com",
-        phone: "9876543210",
-        subject: "Mathematics",
-        experience: 12,
-        qualification: "Ph.D in Mathematics",
-        assignedClasses: ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11"],
-        assignedSubjects: ["Mathematics", "Advanced Mathematics", "Statistics"],
-        location: "Mumbai, Maharashtra",
-        profilePicture: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400",
-        averageGPA: "3.8",
-      },
-      {
-        id: 2,
-        teacherId: "TCH-2024-002",
-        nationalId: "AADHAAR-2345-6789-0123",
-        name: "Prof. Michael Chen",
-        email: "michael.chen@lms.com",
-        phone: "9876543211",
-        subject: "Physics",
-        experience: 8,
-        qualification: "M.Sc Physics, B.Ed",
-        assignedClasses: ["Class 11", "Class 12"],
-        assignedSubjects: ["Physics", "Applied Physics"],
-        location: "Delhi, Delhi",
-        profilePicture: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400",
-        averageGPA: "3.6",
-      },
-      {
-        id: 3,
-        teacherId: "TCH-2024-003",
-        nationalId: "AADHAAR-3456-7890-1234",
-        name: "Ms. Priya Sharma",
-        email: "priya.sharma@lms.com",
-        phone: "9876543212",
-        subject: "English Literature",
-        experience: 6,
-        qualification: "M.A English, B.Ed",
-        assignedClasses: ["Class 1", "Class 2", "Class 3"],
-        assignedSubjects: ["English", "Literature", "Grammar"],
-        location: "Bangalore, Karnataka",
-        profilePicture: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400",
-        averageGPA: "3.9",
-      },
-      {
-        id: 4,
-        teacherId: "TCH-2024-004",
-        nationalId: "AADHAAR-4567-8901-2345",
-        name: "Mr. Rahul Verma",
-        email: "rahul.verma@lms.com",
-        phone: "9876543213",
-        subject: "Chemistry",
-        experience: 10,
-        qualification: "M.Sc Chemistry",
-        assignedClasses: ["Class 4", "Class 5", "Class 10", "Class 11", "Class 12"],
-        assignedSubjects: ["Chemistry", "Organic Chemistry", "Physical Chemistry"],
-        location: "Pune, Maharashtra",
-        profilePicture: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400",
-        averageGPA: "3.7",
-      },
-    ]);
+    fetchTeachers();
   }, []);
 
-  // Filter teachers by selected class
-  const filteredTeachers =
-    selectedClass === ""
-      ? teachers
-      : teachers.filter((teacher) =>
-          teacher.assignedClasses.includes(selectedClass)
-        );
-
-  const handleCardClick = (teacher) => {
-    setSelectedTeacher(teacher);
-    setDetailDialogOpen(true);
-  };
+  const filteredTeachers = teachers.filter((teacher) => {
+    const searchLower = searchTerm.toLowerCase();
+    return (
+      teacher.name.toLowerCase().includes(searchLower) ||
+      teacher.email.toLowerCase().includes(searchLower) ||
+      (teacher.teacherId && teacher.teacherId.toLowerCase().includes(searchLower))
+    );
+  });
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Header section - Responsive */}
-      <div className="flex flex-col gap-4">
-        {/* Title */}
+    <div className="p-4 md:p-6 space-y-6">
+      {/* Header section */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Teachers</h1>
-          <p className="text-sm sm:text-base text-muted-foreground mt-1">
-            Manage and view all teacher profiles
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+            <Users className="w-6 h-6 text-primary" />
+            Teachers
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Browse and manage all teaching staff and their assignments
           </p>
         </div>
-
-        {/* Controls - Responsive Layout */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
-          {/* Class Filter Dropdown - Responsive */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="flex items-center gap-2 h-10 sm:h-12 w-full sm:w-auto sm:min-w-[240px] justify-between text-sm"
-              >
-                <span className="truncate">{selectedClass === "" ? "All Classes" : selectedClass}</span>
-                <ChevronDown className="w-4 h-4 flex-shrink-0" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent 
-              align="start" 
-              className="w-[var(--radix-dropdown-menu-trigger-width)] sm:w-60 max-h-80 overflow-y-auto p-1"
-            >
-              {/* All Classes */}
-              <DropdownMenuItem 
-                onClick={() => setSelectedClass("")}
-                className="cursor-pointer p-2 text-sm"
-              >
-                All Classes
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              
-              {/* Classes 1-5 GROUP */}
-              <div className="py-1">
-                <DropdownMenuItem 
-                  className="cursor-pointer p-2 hover:bg-accent text-sm"
-                  onClick={() => toggleGroup('lower')}
-                  onSelect={(e) => e.preventDefault()}
-                >
-                  <span className="flex items-center justify-between w-full font-medium">
-                    <span>Classes 1-5</span>
-                    <ChevronDown 
-                      className={`w-4 h-4 transition-transform ${
-                        expandedGroups.lower ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </span>
-                </DropdownMenuItem>
-                {expandedGroups.lower && lowerClasses.length > 0 && (
-                  <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
-                    {lowerClasses.map((cls) => (
-                      <DropdownMenuItem
-                        key={cls}
-                        className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                        onClick={() => setSelectedClass(cls)}
-                      >
-                        {cls}
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                )}
-              </div>
-              
-              <DropdownMenuSeparator />
-              
-              {/* Classes 6-12 GROUP */}
-              <div className="py-1">
-                <DropdownMenuItem 
-                  className="cursor-pointer p-2 hover:bg-accent text-sm"
-                  onClick={() => toggleGroup('upper')}
-                  onSelect={(e) => e.preventDefault()}
-                >
-                  <span className="flex items-center justify-between w-full font-medium">
-                    <span>Classes 6-12</span>
-                    <ChevronDown 
-                      className={`w-4 h-4 transition-transform ${
-                        expandedGroups.upper ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </span>
-                </DropdownMenuItem>
-                {expandedGroups.upper && upperClasses.length > 0 && (
-                  <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
-                    {upperClasses.map((cls) => (
-                      <DropdownMenuItem
-                        key={cls}
-                        className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                        onClick={() => setSelectedClass(cls)}
-                      >
-                        {cls}
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Total Teachers Box - Responsive */}
-          <div className="flex items-center justify-between bg-primary/10 border border-primary/20 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl flex-1 sm:flex-none sm:w-auto h-10 sm:h-12">
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
-              <div className="h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-primary/20 flex items-center justify-center text-primary flex-shrink-0">
-                <UsersIcon className="w-3 h-3 sm:w-4 sm:h-4" />
-              </div>
-              <div className="flex items-center gap-2 sm:gap-3">
-                <p className="text-xs uppercase tracking-wide text-primary/70">
-                  Total Teachers
-                </p>
-                <p className="text-lg sm:text-xl font-bold text-primary">
-                  {filteredTeachers.length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Add Teacher Button - Responsive */}
-          <Button asChild className="h-10 sm:h-12 text-sm w-full sm:w-auto">
-            <Link to="/add-teacher" className="flex items-center justify-center gap-2">
-              <UserPlus className="w-4 h-4" />
-              <span className="hidden xs:inline">Add Teacher</span>
-              <span className="xs:hidden">Add Teacher</span>
-            </Link>
-          </Button>
-        </div>
+        <Button asChild className="bg-primary hover:bg-primary/90 flex items-center gap-2">
+          <Link to="/add-teacher">
+            <Plus className="w-4 h-4" />
+            Add Teacher
+          </Link>
+        </Button>
       </div>
 
-      {/* Loading State */}
-      {loading && (
-        <div className="text-center py-6 sm:py-8">
-          <p className="text-sm sm:text-base text-muted-foreground">Loading teachers...</p>
+      <Card className="p-4 overflow-hidden border-none shadow-sm bg-card/50 backdrop-blur-sm">
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, email, or ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 h-10 w-full bg-background/50 border-primary/10 focus:border-primary"
+            />
+          </div>
+          <div className="flex items-center gap-2 px-4 py-2 bg-primary/5 rounded-lg border border-primary/10">
+            <span className="text-sm font-medium text-primary">Found:</span>
+            <span className="text-sm font-bold">{filteredTeachers.length}</span>
+          </div>
         </div>
-      )}
 
-      {/* Error State */}
-      {error && (
-        <div className="text-center py-6 sm:py-8">
-          <p className="text-sm sm:text-base text-destructive">Error loading teachers: {error}</p>
-        </div>
-      )}
-
-      {/* Teacher Cards */}
-      {!loading && !error && (
-        <>
-          <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">
-            Showing {filteredTeachers.length} teacher
-            {filteredTeachers.length !== 1 ? "s" : ""}{" "}
-            {selectedClass === ""
-              ? "across all classes"
-              : `in ${selectedClass}`}
-          </p>
-
-          {filteredTeachers.length === 0 ? (
-            <Card className="p-8 sm:p-12 text-center">
-              <p className="text-sm sm:text-base text-muted-foreground">
-                No teachers found for this class.
-              </p>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 md:gap-6">
-              {filteredTeachers.map((teacher) => (
-                <Card
-                  key={teacher.id}
-                  className="p-4 sm:p-5 md:p-6 hover:shadow-lg transition-shadow cursor-pointer"
-                  onClick={() => handleCardClick(teacher)}
-                >
-                  <div className="space-y-3 sm:space-y-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden flex-shrink-0">
-                          {teacher.profilePicture ? (
-                            <img 
-                              src={teacher.profilePicture} 
-                              alt={teacher.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span className="text-base sm:text-lg font-bold text-primary">
-                              {teacher.name
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")}
-                            </span>
-                          )}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20 gap-3">
+            <Loader2 className="w-10 h-10 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground animate-pulse">Loading teacher directory...</p>
+          </div>
+        ) : filteredTeachers.length === 0 ? (
+          <div className="text-center py-20 border-2 border-dashed rounded-xl">
+            <Users className="w-12 h-12 text-muted-foreground/20 mx-auto mb-3" />
+            <h3 className="text-lg font-medium text-muted-foreground">No teachers found</h3>
+            <p className="text-sm text-muted-foreground/60 mt-1">
+              {searchTerm ? "Try adjusting your search terms" : "Start by adding your first teacher"}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-primary/5 overflow-hidden bg-background/30 shadow-inner overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-primary/5">
+                <TableRow className="hover:bg-transparent border-primary/10">
+                  <TableHead className="font-bold text-primary">Teacher Name</TableHead>
+                  <TableHead className="font-bold text-primary">Contact Info</TableHead>
+                  <TableHead className="font-bold text-primary">Professional</TableHead>
+                  <TableHead className="font-bold text-primary">Teaching Assignments</TableHead>
+                  <TableHead className="font-bold text-primary text-center">Status</TableHead>
+                  <TableHead className="font-bold text-primary text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTeachers.map((teacher) => (
+                  <TableRow
+                    key={teacher._id}
+                    className="hover:bg-primary/5 transition-colors group border-primary/5"
+                  >
+                    <TableCell className="min-w-[180px]">
+                      <div className="flex flex-col">
+                        <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                          {teacher.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground font-mono">
+                          {teacher.teacherId || "ID Pending"}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="min-w-[200px]">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Mail className="w-3.5 h-3.5 text-primary/60" />
+                          <span className="truncate max-w-[150px]">{teacher.email}</span>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-sm sm:text-base text-foreground truncate">
-                            {teacher.name}
-                          </h3>
-                          <p className="text-xs sm:text-sm text-muted-foreground truncate">
-                            {teacher.subject}
-                          </p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Phone className="w-3.5 h-3.5 text-primary/60" />
+                          <span>{teacher.phone}</span>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      <TeacherDetailDialog
-        teacher={selectedTeacher}
-        open={detailDialogOpen}
-        onOpenChange={setDetailDialogOpen}
-      />
+                    </TableCell>
+                    <TableCell className="min-w-[150px]">
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium text-foreground">
+                          {teacher.qualification}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                          Exp: {teacher.experienceYears} Years
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="min-w-[250px]">
+                      {teacher.assignments && teacher.assignments.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {teacher.assignments.map((ast, idx) => (
+                            <Badge
+                              key={idx}
+                              variant="outline"
+                              className="text-[10px] py-0 px-2 border-primary/20 bg-primary/5 text-primary flex items-center gap-1"
+                            >
+                              <BookOpen className="w-2.5 h-2.5" />
+                              {ast.class} — {ast.subject}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic">No assignments</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge
+                        variant={teacher.isActive ? "default" : "secondary"}
+                        className={teacher.isActive ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 border-emerald-500/20" : "bg-gray-500/10 text-gray-500 border-gray-500/20"}
+                      >
+                        {teacher.isActive ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/edit-teacher/${teacher._id}`)}
+                        className="text-primary hover:text-primary/80 hover:bg-primary/10"
+                      >
+                        Edit
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Card>
     </div>
   );
 };

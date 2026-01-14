@@ -1,47 +1,58 @@
+import mongoose from 'mongoose';
 import Student from '../models/student.model.js';
-import StudentProfileSnapshot from '../models/studentProfileSnapshot.model.js';
+import StudentProfile from '../models/studentProfile.model.js';
+import Parent from '../models/parent.model.js';
+import User from '../models/User.js';
 
+/**
+ * GET /api/student/profile
+ * Returns comprehensive student profile data for the authenticated student
+ */
 export const getProfile = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        // Authenticated user ID from session
+        const userId = req.user.userId;
 
-        if (!studentId) {
-            return res.status(200).json({});
-        }
-
-        // Fetch basic info and snapshot in parallel
-        const [student, snapshot] = await Promise.all([
-            Student.findOne({ studentId }).lean(),
-            StudentProfileSnapshot.findOne({ studentId }).lean()
-        ]);
+        // Find student by userId
+        const student = await Student.findOne({ userId })
+            .populate('userId', 'name email')
+            .populate('classId', 'name')
+            .populate({
+                path: 'parentId',
+                populate: {
+                    path: 'userId',
+                    select: 'name'
+                }
+            });
 
         if (!student) {
-            return res.status(200).json({});
+            return res.status(404).json({
+                success: false,
+                message: "Student record not found for this user."
+            });
         }
 
-        // Format DOB as DD/MM/YYYY from snapshot if available
-        let formattedDob = "";
-        const dobSource = snapshot?.dob || student.dob; // Fallback to student.dob for backward compatibility if snapshot missing
-
-        if (dobSource) {
-            const date = new Date(dobSource);
-            const day = String(date.getDate()).padStart(2, '0');
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const year = date.getFullYear();
-            formattedDob = `${day}/${month}/${year}`;
-        }
+        const profile = await StudentProfile.findOne({ studentId: student._id });
 
         res.status(200).json({
-            studentId: student.studentId,
-            name: student.fullName || "",
-            email: student.email || "",
-            dob: formattedDob,
-            phone: snapshot?.phone || student.phone || "",
-            course: snapshot?.currentCourse || student.course || "",
-            profileImage: snapshot?.profileImage || student.profileImage || ""
+            success: true,
+            data: {
+                name: student.name || student.userId?.name || "N/A",
+                email: student.userId?.email || "N/A",
+                studentId: student.studentId,
+                className: student.classId?.name || "N/A",
+                parentName: student.parentId?.userId?.name || student.parentId?.name || "N/A",
+                dateOfBirth: profile?.dateOfBirth || null,
+                gender: profile?.gender || "N/A",
+                profileImageUrl: profile?.profileImageUrl || "",
+                address: profile?.address || {}
+            }
         });
     } catch (error) {
         console.error("Error fetching student profile:", error);
-        res.status(200).json({});
+        res.status(500).json({
+            success: false,
+            message: "Internal Server Error while fetching profile."
+        });
     }
 };

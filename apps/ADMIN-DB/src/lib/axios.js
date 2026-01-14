@@ -2,7 +2,8 @@ import axios from "axios";
 
 // Create axios instance with default configuration
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api", // Change this to your backend URL
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3002/api", // Port 3002 for student-backend
+  withCredentials: true,
   timeout: 10000, // 10 seconds
   headers: {
     "Content-Type": "application/json",

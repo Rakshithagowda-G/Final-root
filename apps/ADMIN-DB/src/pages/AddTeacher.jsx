@@ -1,9 +1,10 @@
-import { useState, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useCallback, useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -22,55 +23,105 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { UserPlus, ArrowLeft, Upload, Image as ImageIcon, X } from "lucide-react";
+import { UserPlus, Save, ArrowLeft, Upload, Image as ImageIcon, X, Plus, Trash2, Loader2 } from "lucide-react";
+import api from "@/lib/axios";
 
 const AddTeacher = () => {
+  const { id } = useParams();
   const navigate = useNavigate();
+  const isEditMode = !!id;
+
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isEditMode);
   const [submitting, setSubmitting] = useState(false);
   const [profilePreview, setProfilePreview] = useState(null);
+
+  // REAL DATA FROM BACKEND
+  const [availableClasses, setAvailableClasses] = useState([]);
+  const [availableSubjects, setAvailableSubjects] = useState([]);
+  const [fetchingData, setFetchingData] = useState(true);
+
   const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
+    name: "",
     email: "",
+    password: "Teacher@123",
     phone: "",
     gender: "",
     qualification: "",
-    experience: "",
-    subjects: [],
-    assignedClasses: [],
-    country: "",
+    experienceYears: "",
+    assignments: [], // [{ classId, subjectId }]
+    country: "India",
     state: "",
     city: "",
-    nationalId: "",
-    profilePicture: null,
+    isActive: true
+  });
+
+  // For UI selection before adding to assignments list
+  const [currentAssignment, setCurrentAssignment] = useState({
+    classId: "",
+    subjectId: ""
   });
 
   const [errors, setErrors] = useState({});
 
-  // Available subjects
-  const availableSubjects = [
-    "Mathematics",
-    "Science",
-    "English",
-    "Hindi",
-    "Social Studies",
-    "Physics",
-    "Chemistry",
-    "Biology",
-    "Computer Science",
-    "History",
-    "Geography",
-    "Economics",
-    "Physical Education",
+  // Gender options matching backend enum
+  const genderOptions = [
+    { label: "Male", value: "MALE" },
+    { label: "Female", value: "FEMALE" },
+    { label: "Other", value: "OTHER" }
   ];
 
-  // Available classes
-  const availableClasses = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
+  // Fetch real classes and subjects, and teacher data if in edit mode
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setFetchingData(true);
+        const requests = [
+          api.get("/admin/classes"),
+          api.get("/admin/subjects")
+        ];
 
-  // Gender options
-  const genderOptions = ["Male", "Female", "Other"];
+        if (isEditMode) {
+          requests.push(api.get(`/admin/teachers/${id}`));
+        }
+
+        const responses = await Promise.all(requests);
+
+        if (responses[0].data.success) {
+          setAvailableClasses(responses[0].data.data);
+        }
+        if (responses[1].data.success) {
+          setAvailableSubjects(responses[1].data.data);
+        }
+
+        if (isEditMode && responses[2].data.success) {
+          const t = responses[2].data.data;
+          setFormData({
+            name: t.name || "",
+            email: t.email || "",
+            password: "", // Don't show password in edit mode
+            phone: t.phone || "",
+            gender: t.gender || "",
+            qualification: t.qualification || "",
+            experienceYears: t.experienceYears || "",
+            assignments: t.assignments || [],
+            country: t.address?.country || "India",
+            state: t.address?.state || "",
+            city: t.address?.city || "",
+            isActive: t.isActive !== undefined ? t.isActive : true
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching dependencies:", error);
+        toast.error("Failed to load required data");
+        if (isEditMode) navigate("/teachers");
+      } finally {
+        setFetchingData(false);
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [id, isEditMode, navigate]);
 
   // Handle image upload with preview
   const handleImageUpload = useCallback((event) => {
@@ -80,64 +131,69 @@ const AddTeacher = () => {
         toast.error("File size must be less than 2MB");
         return;
       }
-      
+
       const reader = new FileReader();
       reader.onloadend = () => {
         setProfilePreview(reader.result);
-        setFormData(prev => ({ ...prev, profilePicture: reader.result }));
       };
       reader.readAsDataURL(file);
     }
   }, []);
 
-  // Remove image
   const removeImage = () => {
     setProfilePreview(null);
-    setFormData(prev => ({ ...prev, profilePicture: null }));
   };
 
-  // Toggle subject selection
-  const toggleSubject = (subject) => {
-    setFormData(prev => {
-      const subjects = prev.subjects.includes(subject)
-        ? prev.subjects.filter(s => s !== subject)
-        : [...prev.subjects, subject];
-      return { ...prev, subjects };
-    });
-    if (errors.subjects) {
-      setErrors({ ...errors, subjects: "" });
+  const addAssignment = () => {
+    if (!currentAssignment.classId || !currentAssignment.subjectId) {
+      toast.error("Please select both a class and a subject");
+      return;
+    }
+
+    const exists = formData.assignments.find(
+      a => a.classId === currentAssignment.classId && a.subjectId === currentAssignment.subjectId
+    );
+
+    if (exists) {
+      toast.error("This assignment already exists");
+      return;
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      assignments: [...prev.assignments, { ...currentAssignment }]
+    }));
+
+    // Reset current selection
+    setCurrentAssignment({ classId: "", subjectId: "" });
+    if (errors.assignments) {
+      setErrors({ ...errors, assignments: "" });
     }
   };
 
-  // Toggle class selection
-  const toggleClass = (className) => {
-    setFormData(prev => {
-      const assignedClasses = prev.assignedClasses.includes(className)
-        ? prev.assignedClasses.filter(c => c !== className)
-        : [...prev.assignedClasses, className];
-      return { ...prev, assignedClasses };
-    });
-    if (errors.assignedClasses) {
-      setErrors({ ...errors, assignedClasses: "" });
-    }
+  const removeAssignment = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      assignments: prev.assignments.filter((_, i) => i !== index)
+    }));
   };
 
   const validateForm = () => {
     const newErrors = {};
 
-    if (!formData.firstName.trim()) newErrors.firstName = "First name is required";
-    if (!formData.lastName.trim()) newErrors.lastName = "Last name is required";
+    if (!formData.name.trim()) newErrors.name = "Full name is required";
     if (!formData.email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) newErrors.email = "Valid email is required";
     if (!formData.phone.match(/^\d{10}$/)) newErrors.phone = "Phone must be 10 digits";
     if (!formData.gender) newErrors.gender = "Gender is required";
     if (!formData.qualification.trim()) newErrors.qualification = "Qualification is required";
-    if (!formData.experience || parseInt(formData.experience) < 0) newErrors.experience = "Valid experience is required";
-    if (formData.subjects.length === 0) newErrors.subjects = "At least one subject is required";
-    if (formData.assignedClasses.length === 0) newErrors.assignedClasses = "At least one class is required";
-    if (!formData.country.trim()) newErrors.country = "Country is required";
+    if (formData.experienceYears === "" || parseInt(formData.experienceYears) < 0) newErrors.experienceYears = "Valid experience is required";
+    if (formData.assignments.length === 0) newErrors.assignments = "At least one teaching assignment is required";
     if (!formData.state.trim()) newErrors.state = "State is required";
     if (!formData.city.trim()) newErrors.city = "City is required";
-    if (!formData.nationalId.trim()) newErrors.nationalId = "National ID is required";
+
+    if (!isEditMode && !formData.password) {
+      newErrors.password = "Password is required for new accounts";
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -153,37 +209,48 @@ const AddTeacher = () => {
   const confirmSubmit = async () => {
     try {
       setSubmitting(true);
-      
-      toast.success(`Teacher ${formData.firstName} ${formData.lastName} has been added successfully!`);
-      
-      // Reset form
-      setFormData({
-        firstName: "",
-        lastName: "",
-        email: "",
-        phone: "",
-        gender: "",
-        qualification: "",
-        experience: "",
-        subjects: [],
-        assignedClasses: [],
-        country: "",
-        state: "",
-        city: "",
-        nationalId: "",
-        profilePicture: null,
-      });
-      setProfilePreview(null);
-      setErrors({});
-      setDialogOpen(false);
 
-      setTimeout(() => {
-        navigate("/teachers");
-      }, 1500);
+      const payload = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        qualification: formData.qualification,
+        experienceYears: parseInt(formData.experienceYears),
+        gender: formData.gender,
+        address: {
+          country: formData.country,
+          state: formData.state,
+          city: formData.city
+        },
+        assignments: formData.assignments.map(a => ({
+          classId: a.classId,
+          subjectId: a.subjectId
+        })),
+        isActive: formData.isActive
+      };
+
+      if (!isEditMode) {
+        payload.password = formData.password;
+      }
+
+      const response = isEditMode
+        ? await api.put(`/admin/teachers/${id}`, payload)
+        : await api.post("/admin/teachers", payload);
+
+      if (response.data.success) {
+        toast.success(`Teacher ${formData.name} has been ${isEditMode ? 'updated' : 'added'} successfully!`);
+
+        setTimeout(() => {
+          navigate("/teachers");
+        }, 1500);
+      } else {
+        toast.error(response.data.message || `Failed to ${isEditMode ? 'update' : 'add'} teacher`);
+      }
     } catch (error) {
-      toast.error(`Error adding teacher: ${error.message}`);
+      toast.error(error.response?.data?.message || `Error: ${error.message}`);
     } finally {
       setSubmitting(false);
+      setDialogOpen(false);
     }
   };
 
@@ -194,14 +261,28 @@ const AddTeacher = () => {
     }
   };
 
+  const getClassName = (id) => availableClasses.find(c => c._id === id)?.name || "Class";
+  const getSubjectName = (id) => availableSubjects.find(s => s._id === id)?.name || "Subject";
+
+  if (fetchingData || loading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center flex-col gap-4">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <p className="text-muted-foreground animate-pulse">Initializing form...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 md:space-y-6">
-      {/* Header Section - Responsive */}
+      {/* Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">Add New Teacher</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">
+            {isEditMode ? "Edit Teacher" : "Add New Teacher"}
+          </h1>
           <p className="text-sm sm:text-base text-muted-foreground mt-1">
-            Fill in the details to add a new teacher
+            {isEditMode ? `Update details for ${formData.name}` : "Fill in the details to add a new teacher and assign classes"}
           </p>
         </div>
         <Button variant="outline" asChild className="w-full sm:w-auto">
@@ -214,11 +295,8 @@ const AddTeacher = () => {
 
       <Card className="p-4 sm:p-6 md:p-8">
         <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
-          {/* Profile Picture Section - Responsive */}
-          <div>
-            <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">
-              Profile Picture
-            </h2>
+          {/* Profile Picture Section */}
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
               <div className="relative flex-shrink-0">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full border-4 border-muted overflow-hidden bg-muted flex items-center justify-center">
@@ -245,7 +323,9 @@ const AddTeacher = () => {
                   <div className="flex items-center gap-2 sm:gap-3 border-2 border-dashed border-muted-foreground/25 rounded-lg p-3 sm:p-4 hover:border-primary transition-colors">
                     <Upload className="w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground flex-shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-medium truncate">Click to upload profile picture</p>
+                      <p className="text-xs sm:text-sm font-medium truncate">
+                        {isEditMode ? "Update profile picture" : "Click to upload profile picture"}
+                      </p>
                       <p className="text-xs text-muted-foreground">PNG, JPG up to 2MB</p>
                     </div>
                   </div>
@@ -259,34 +339,35 @@ const AddTeacher = () => {
                 />
               </div>
             </div>
+
+            {isEditMode && (
+              <div className="flex items-center gap-4 p-4 bg-muted/30 rounded-xl border w-full md:w-auto">
+                <div>
+                  <Label className="text-sm font-semibold">Account Status</Label>
+                  <p className="text-xs text-muted-foreground">{formData.isActive ? "Active" : "Disabled"}</p>
+                </div>
+                <Switch
+                  checked={formData.isActive}
+                  onCheckedChange={(val) => handleChange("isActive", val)}
+                />
+              </div>
+            )}
           </div>
 
-          {/* Personal Information Section - Responsive Grid */}
+          {/* Personal Information Section */}
           <div className="pt-4 sm:pt-6 border-t">
             <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">Personal Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 md:gap-6">
               <div className="space-y-2">
-                <Label htmlFor="firstName" className="text-sm">First Name *</Label>
+                <Label htmlFor="name" className="text-sm">Full Name *</Label>
                 <Input
-                  id="firstName"
-                  value={formData.firstName}
-                  onChange={(e) => handleChange("firstName", e.target.value)}
-                  placeholder="Enter first name"
-                  className={errors.firstName ? "border-destructive" : ""}
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  placeholder="Enter full name"
+                  className={errors.name ? "border-destructive" : ""}
                 />
-                {errors.firstName && <p className="text-xs sm:text-sm text-destructive">{errors.firstName}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="lastName" className="text-sm">Last Name *</Label>
-                <Input
-                  id="lastName"
-                  value={formData.lastName}
-                  onChange={(e) => handleChange("lastName", e.target.value)}
-                  placeholder="Enter last name"
-                  className={errors.lastName ? "border-destructive" : ""}
-                />
-                {errors.lastName && <p className="text-xs sm:text-sm text-destructive">{errors.lastName}</p>}
+                {errors.name && <p className="text-xs sm:text-sm text-destructive">{errors.name}</p>}
               </div>
 
               <div className="space-y-2">
@@ -301,6 +382,21 @@ const AddTeacher = () => {
                 />
                 {errors.email && <p className="text-xs sm:text-sm text-destructive">{errors.email}</p>}
               </div>
+
+              {!isEditMode && (
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-sm">Account Password *</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={formData.password}
+                    onChange={(e) => handleChange("password", e.target.value)}
+                    placeholder="Enter login password"
+                    className={errors.password ? "border-destructive" : ""}
+                  />
+                  {errors.password && <p className="text-xs sm:text-sm text-destructive">{errors.password}</p>}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="phone" className="text-sm">Phone Number *</Label>
@@ -325,31 +421,19 @@ const AddTeacher = () => {
                     <SelectValue placeholder="Select gender" />
                   </SelectTrigger>
                   <SelectContent>
-                    {genderOptions.map((gender) => (
-                      <SelectItem key={gender} value={gender}>
-                        {gender}
+                    {genderOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {errors.gender && <p className="text-xs sm:text-sm text-destructive">{errors.gender}</p>}
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="nationalId" className="text-sm">National ID *</Label>
-                <Input
-                  id="nationalId"
-                  value={formData.nationalId}
-                  onChange={(e) => handleChange("nationalId", e.target.value)}
-                  placeholder="e.g., AADHAAR-1234-5678-9012"
-                  className={errors.nationalId ? "border-destructive" : ""}
-                />
-                {errors.nationalId && <p className="text-xs sm:text-sm text-destructive">{errors.nationalId}</p>}
-              </div>
             </div>
           </div>
 
-          {/* Professional Information Section - Responsive */}
+          {/* Professional Information Section */}
           <div className="pt-4 sm:pt-6 border-t">
             <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">Professional Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 md:gap-6">
@@ -366,72 +450,107 @@ const AddTeacher = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="experience" className="text-sm">Experience (Years) *</Label>
+                <Label htmlFor="experienceYears" className="text-sm">Experience (Years) *</Label>
                 <Input
-                  id="experience"
+                  id="experienceYears"
                   type="number"
                   min="0"
-                  value={formData.experience}
-                  onChange={(e) => handleChange("experience", e.target.value)}
+                  value={formData.experienceYears}
+                  onChange={(e) => handleChange("experienceYears", e.target.value)}
                   placeholder="Years of experience"
-                  className={errors.experience ? "border-destructive" : ""}
+                  className={errors.experienceYears ? "border-destructive" : ""}
                 />
-                {errors.experience && <p className="text-xs sm:text-sm text-destructive">{errors.experience}</p>}
-              </div>
-
-              {/* Subjects Section - Responsive */}
-              <div className="space-y-2 sm:col-span-2">
-                <Label className="text-sm">Subjects *</Label>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 p-3 sm:p-4 border rounded-lg bg-muted/30 max-h-48 overflow-y-auto">
-                  {availableSubjects.map((subject) => (
-                    <Button
-                      key={subject}
-                      type="button"
-                      variant={formData.subjects.includes(subject) ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => toggleSubject(subject)}
-                      className="text-xs h-8"
-                    >
-                      {subject}
-                    </Button>
-                  ))}
-                </div>
-                {formData.subjects.length > 0 && (
-                  <p className="text-xs sm:text-sm text-muted-foreground">
-                    Selected: {formData.subjects.join(", ")}
-                  </p>
-                )}
-                {errors.subjects && <p className="text-xs sm:text-sm text-destructive">{errors.subjects}</p>}
-              </div>
-
-              {/* Assigned Classes Section - Responsive */}
-              <div className="space-y-2 sm:col-span-2">
-                <Label className="text-sm">Assigned Classes *</Label>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 p-3 sm:p-4 border rounded-lg bg-muted/30 max-h-48 overflow-y-auto">
-                  {availableClasses.map((className) => (
-                    <Button
-                      key={className}
-                      type="button"
-                      variant={formData.assignedClasses.includes(className) ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => toggleClass(className)}
-                      className="text-xs h-8"
-                    >
-                      {className}
-                    </Button>
-                  ))}
-                </div>
-                {formData.assignedClasses.length > 0 && (
-                  <p className="text-xs sm:text-sm text-muted-foreground">
-                    Selected: {formData.assignedClasses.join(", ")}
-                  </p>
-                )}
-                {errors.assignedClasses && <p className="text-xs sm:text-sm text-destructive">{errors.assignedClasses}</p>}
+                {errors.experienceYears && <p className="text-xs sm:text-sm text-destructive">{errors.experienceYears}</p>}
               </div>
             </div>
           </div>
 
-          {/* Location Information Section - Responsive Grid */}
+          {/* Teaching Assignments Section */}
+          <div className="pt-4 sm:pt-6 border-t">
+            <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">Teaching Assignments</h2>
+            <div className="bg-muted/30 p-4 rounded-xl border space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end">
+                <div className="space-y-2">
+                  <Label className="text-sm">Select Class</Label>
+                  <Select
+                    value={currentAssignment.classId}
+                    onValueChange={(val) => setCurrentAssignment(prev => ({ ...prev, classId: val }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Class" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableClasses.map(cls => (
+                        <SelectItem key={cls._id} value={cls._id}>{cls.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm">Select Subject</Label>
+                  <Select
+                    value={currentAssignment.subjectId}
+                    onValueChange={(val) => setCurrentAssignment(prev => ({ ...prev, subjectId: val }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSubjects
+                        .filter(s => !currentAssignment.classId || s.classId?._id === currentAssignment.classId || s.classId === currentAssignment.classId)
+                        .map(sub => (
+                          <SelectItem key={sub._id} value={sub._id}>{sub.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={addAssignment}
+                  className="w-full"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Assignment
+                </Button>
+              </div>
+
+              {/* Assignments List */}
+              <div className="space-y-2 pt-2">
+                <Label className="text-sm opacity-70">Added Assignments</Label>
+                {formData.assignments.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic p-4 border border-dashed rounded-lg text-center">
+                    No assignments added yet. At least one required.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2">
+                    {formData.assignments.map((ast, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-background border rounded-lg shadow-sm">
+                        <div className="flex gap-4 text-sm">
+                          <span className="font-medium">{getClassName(ast.classId)}</span>
+                          <span className="text-muted-foreground">—</span>
+                          <span className="text-primary">{getSubjectName(ast.subjectId)}</span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeAssignment(idx)}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {errors.assignments && <p className="text-xs text-destructive">{errors.assignments}</p>}
+              </div>
+            </div>
+          </div>
+
+          {/* Location Information Section */}
           <div className="pt-4 sm:pt-6 border-t">
             <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">Location Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-5 md:gap-6">
@@ -441,10 +560,9 @@ const AddTeacher = () => {
                   id="country"
                   value={formData.country}
                   onChange={(e) => handleChange("country", e.target.value)}
-                  placeholder="Enter country"
-                  className={errors.country ? "border-destructive" : ""}
+                  disabled
+                  className="bg-muted/50"
                 />
-                {errors.country && <p className="text-xs sm:text-sm text-destructive">{errors.country}</p>}
               </div>
 
               <div className="space-y-2">
@@ -473,27 +591,29 @@ const AddTeacher = () => {
             </div>
           </div>
 
-          {/* Submit Buttons - Responsive */}
+          {/* Submit Buttons */}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4 pt-4 sm:pt-6 border-t">
             <Button type="button" variant="outline" asChild className="w-full sm:w-auto">
               <Link to="/teachers">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-              <UserPlus className="w-4 h-4 mr-2" />
-              Add Teacher
+            <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
+              {isEditMode ? <Save className="w-4 h-4 mr-2" /> : <UserPlus className="w-4 h-4 mr-2" />}
+              {submitting ? "Processing..." : (isEditMode ? "Save Changes" : "Add Teacher")}
             </Button>
           </div>
         </form>
       </Card>
 
-      {/* Confirmation Dialog - Responsive */}
+      {/* Confirmation Dialog */}
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <AlertDialogContent className="w-[95vw] max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-lg sm:text-xl">Confirm Adding Teacher</AlertDialogTitle>
+            <AlertDialogTitle className="text-lg sm:text-xl">
+              {isEditMode ? "Confirm Update" : "Confirm Addition"}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-sm">
-              Are you sure you want to add {formData.firstName} {formData.lastName} as a new teacher?
-              This action will create a new teacher profile in the system.
+              Are you sure you want to {isEditMode ? "update" : "add"} {formData.name}?
+              {isEditMode ? " This will modify the profile and assignments." : " This will create a new teacher profile."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col sm:flex-row gap-2">
@@ -501,7 +621,7 @@ const AddTeacher = () => {
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction onClick={confirmSubmit} disabled={submitting} className="w-full sm:w-auto">
-              {submitting ? "Adding..." : "Yes, Continue"}
+              {submitting ? "Saving..." : "Yes, Continue"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

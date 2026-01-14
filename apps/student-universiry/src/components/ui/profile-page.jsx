@@ -22,8 +22,10 @@ export function ProfilePage() {
         const fetchProfile = async () => {
             try {
                 setLoading(true);
-                const data = await getStudentProfile(studentId);
-                setProfile(data);
+                const response = await getStudentProfile(studentId);
+                if (response.success) {
+                    setProfile(response.data);
+                }
                 setError(null);
             } catch (err) {
                 console.error("Error fetching profile:", err);
@@ -70,9 +72,12 @@ export function ProfilePage() {
     const personalInfo = [
         { label: "Name", value: profile?.name || "Not set" },
         { label: "Email", value: profile?.email || "Not set" },
-        { label: "D.O.B", value: profile?.dob || "Not set" },
-        { label: "Ph No", value: profile?.phone || "Not set" },
-        { label: "Current Course", value: profile?.course || "Not set" }
+        { label: "Student ID", value: profile?.studentId || "Not set" },
+        { label: "Class", value: profile?.className || "Not set" },
+        { label: "Guardian", value: profile?.parentName || "Not set" },
+        { label: "D.O.B", value: profile?.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString() : "Not set" },
+        { label: "Gender", value: profile?.gender || "Not set" },
+        { label: "Address", value: profile?.address?.fullAddress || "Not set" }
     ];
 
     return (

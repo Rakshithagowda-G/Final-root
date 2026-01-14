@@ -1,8 +1,15 @@
 import Student from '../models/student.model.js';
 import Assignment from '../models/assignment.model.js';
-import AttendanceSnapshot from '../models/attendance.model.js';
+import AttendanceSnapshot from '../models/attendanceSnapshot.model.js';
 import ResultSnapshot from '../models/result.model.js';
 import Announcement from '../models/announcement.model.js';
+import Attendance from '../models/attendance.model.js';
+import Submission from '../models/submission.model.js';
+
+const getAuthenticatedStudent = async (req) => {
+    if (!req.user?.userId) return null;
+    return await Student.findOne({ userId: req.user.userId });
+};
 
 /**
  * GET /api/student/home/welcome
@@ -10,8 +17,7 @@ import Announcement from '../models/announcement.model.js';
  */
 export const getWelcomeData = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
-        const student = await Student.findOne({ studentId });
+        const student = await getAuthenticatedStudent(req);
 
         if (!student) {
             return res.status(200).json({});
@@ -33,24 +39,48 @@ export const getWelcomeData = async (req, res) => {
  */
 export const getHomeSummary = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
+        if (!student) {
+            return res.status(200).json({
+                attendancePercentage: 0,
+                assignmentsCompleted: 0,
+                averageGrade: "N/A",
+                pendingTasks: 0
+            });
+        }
 
-        const latestAttendance = await AttendanceSnapshot.findOne({ studentId }).sort({ year: -1, month: -1 });
-        const assignmentsCompleted = await Assignment.countDocuments({ studentId, status: "Submitted" });
-        const pendingTasks = await Assignment.countDocuments({ studentId, status: "Pending" });
-        const latestResult = await ResultSnapshot.findOne({ studentId }).sort({ createdAt: -1 });
+        const [attendanceStats, assignmentsCompleted, totalAssignments, latestResult] = await Promise.all([
+            Attendance.aggregate([
+                { $match: { studentId: student._id } },
+                {
+                    $group: {
+                        _id: null,
+                        attended: { $sum: { $cond: [{ $eq: ["$status", "PRESENT"] }, 1, 0] } },
+                        total: { $sum: 1 }
+                    }
+                }
+            ]),
+            Submission.countDocuments({ studentId: student._id, status: { $in: ["Submitted", "Approved", "Graded", "Reviewed"] } }),
+            Assignment.countDocuments({ classId: student.classId }),
+            ResultSnapshot.findOne({ studentId: student.studentId }).sort({ createdAt: -1 })
+        ]);
+
+        const stats = attendanceStats[0] || { attended: 0, total: 0 };
+        const attendancePercentage = stats.total > 0 ? (stats.attended / stats.total) * 100 : 0;
+        const pendingTasks = Math.max(0, totalAssignments - assignmentsCompleted);
 
         res.status(200).json({
-            attendancePercentage: latestAttendance?.attendancePercentage || 0,
+            attendancePercentage: Math.round(attendancePercentage * 10) / 10,
             assignmentsCompleted: assignmentsCompleted || 0,
-            averageGrade: latestResult?.percentage ? `${latestResult.percentage}%` : "", // Using percentage as grade as per schema
-            pendingTasks: pendingTasks || 0
+            averageGrade: latestResult?.percentage ? `${latestResult.percentage}%` : "N/A",
+            pendingTasks: pendingTasks
         });
     } catch (error) {
+        console.error("Get Home Summary Error:", error);
         res.status(200).json({
             attendancePercentage: 0,
             assignmentsCompleted: 0,
-            averageGrade: "",
+            averageGrade: "N/A",
             pendingTasks: 0
         });
     }
@@ -62,7 +92,10 @@ export const getHomeSummary = async (req, res) => {
  */
 export const getAttendanceOverview = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
+        if (!student) return res.status(200).json({});
+
+        const studentId = student.studentId;
         const snapshot = await AttendanceSnapshot.findOne({ studentId }).sort({ year: -1, month: -1 });
 
         if (!snapshot) {
@@ -89,7 +122,10 @@ export const getAttendanceOverview = async (req, res) => {
  */
 export const getTopAssignments = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
+        if (!student) return res.status(200).json([]);
+
+        const studentId = student.studentId;
         const assignments = await Assignment.find({ studentId })
             .sort({ dueDate: 1 })
             .limit(5);
@@ -109,44 +145,77 @@ export const getTopAssignments = async (req, res) => {
 /**
  * GET /api/student/home/announcements
  * Purpose: Latest announcements on Home page
+ * Spec: { teacherAnnouncements: [], adminAnnouncements: [] }, limit 3 per section
  */
 export const getLatestAnnouncements = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
 
-        // Fetch student for schoolType filtering
-        const student = await Student.findOne({ studentId }).lean();
-
-        let query = {};
-        if (student) {
-            const studentSchoolType = student.schoolType || student.educationLevel?.toUpperCase();
-            query = {
-                $or: [
-                    { target: "ALL_STUDENTS" },
-                    { schoolType: studentSchoolType, target: "SCHOOL" },
-                    { targetGrade: student.class, target: "CLASS" },
-                    // Fallbacks for old data
-                    { target: { $exists: false }, schoolType: studentSchoolType },
-                    { targetLevel: { $in: ["all", studentSchoolType?.toLowerCase()] } }
-                ]
-            };
+        if (!student) {
+            console.warn(`Home Announcements: No student record found for session userId: ${req.user?.userId}`);
+            return res.status(200).json({ teacherAnnouncements: [], adminAnnouncements: [] });
         }
 
-        const announcements = await Announcement.find(query)
-            .sort({ issuedDate: -1, postedDate: -1 })
-            .limit(5)
-            .lean();
+        const studentSchoolType = student.schoolType || student.educationLevel?.toUpperCase();
+        const studentClassId = student.classId;
 
-        res.status(200).json(announcements.map(a => ({
-            title: a.title,
-            message: a.message || a.content,
-            issuedDate: a.issuedDate || a.postedDate,
-            schoolType: a.schoolType || a.targetLevel
-        })));
+        // 1. Admin Query
+        const adminQuery = {
+            $or: [
+                { createdByRole: "ADMIN" },
+                { "issuedBy.role": "ADMIN", createdByRole: { $exists: false } }
+            ],
+            recipients: { $in: ["ALL", "STUDENTS"] },
+            $or: [
+                { schoolType: null },
+                { schoolType: { $in: [studentSchoolType, "ALL"] } },
+                { classId: studentClassId }
+            ]
+        };
+
+        // 2. Teacher Query
+        const teacherQuery = {
+            $or: [
+                { createdByRole: "TEACHER" },
+                { "issuedBy.role": "TEACHER", createdByRole: { $exists: false } }
+            ],
+            classId: studentClassId
+        };
+
+        // Fetch announcements
+        const [adminAnnouncements, teacherAnnouncements] = await Promise.all([
+            Announcement.find(adminQuery).populate('subjectId', 'name').sort({ isPinned: -1, createdAt: -1 }).limit(3).lean(),
+            Announcement.find(teacherQuery).populate('subjectId', 'name').sort({ isPinned: -1, createdAt: -1 }).limit(3).lean()
+        ]);
+
+        const format = (a) => {
+            const source = a.createdByRole || a.issuedBy?.role || "ADMIN";
+            return {
+                _id: a._id,
+                title: a.title,
+                message: a.description || a.message || a.content,
+                issuedDate: a.issuedDate || a.createdAt,
+                source: source,
+                issuedBy: {
+                    role: source,
+                    name: a.issuedBy?.name || (source === "ADMIN" ? "School Administration" : "Teacher")
+                },
+                type: a.type || "General",
+                subjectName: a.subjectId?.name || null,
+                isPinned: a.isPinned || false
+            };
+        };
+
+        res.status(200).json({
+            teacherAnnouncements: teacherAnnouncements.map(format),
+            adminAnnouncements: adminAnnouncements.map(format)
+        });
     } catch (error) {
-        res.status(200).json([]);
+        console.error("Get Home Latest Announcements Error:", error);
+        res.status(200).json({ teacherAnnouncements: [], adminAnnouncements: [] });
     }
 };
+
 
 /**
  * GET /api/student/home/gradebook
@@ -154,7 +223,10 @@ export const getLatestAnnouncements = async (req, res) => {
  */
 export const getGradeBook = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
+        if (!student) return res.status(200).json({});
+
+        const studentId = student.studentId;
         const snapshot = await ResultSnapshot.findOne({ studentId }).sort({ createdAt: -1 });
 
         if (!snapshot) {
@@ -181,12 +253,10 @@ export const getGradeBook = async (req, res) => {
  */
 export const getPerformance = async (req, res) => {
     try {
-        const studentId = req.user?.studentId || req.query.studentId;
+        const student = await getAuthenticatedStudent(req);
+        if (!student) return res.status(200).json({ subjects: [] });
 
-        if (!studentId) {
-            return res.status(200).json({ subjects: [] });
-        }
-
+        const studentId = student.studentId;
         const snapshot = await ResultSnapshot.findOne({ studentId }).sort({ createdAt: -1 });
 
         if (!snapshot || !snapshot.subjects || snapshot.subjects.length === 0) {

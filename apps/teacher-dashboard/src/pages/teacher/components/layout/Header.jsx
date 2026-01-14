@@ -1,7 +1,8 @@
 // Header component 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Menu, Bell, Settings, X, User, Lock, Palette, Globe, LogOut, Mail, Phone, MapPin, Calendar, Edit2, Check } from 'lucide-react';
 import { MOCK_USER } from '../../data/mockData';
+import api from '../../../../lib/api';
 
 const Header = ({ toggleSidebar, currentPage }) => {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -25,20 +26,47 @@ const Header = ({ toggleSidebar, currentPage }) => {
   });
 
   const [profileData, setProfileData] = useState({
-    name: MOCK_USER.name || 'Sarah Johnson',
-    email: MOCK_USER.email || 'sarah.johnson@school.com',
-    phone: '+91 98765 43210',
-    address: '123 Education Street, Mumbai, Maharashtra 400001',
-    joinDate: 'September 1, 2020',
-    employeeId: 'TCH12345',
-    department: 'Science Department',
-    subjects: ['Physics', 'Chemistry', 'Mathematics'],
-    qualification: 'M.Sc in Physics, B.Ed',
-    experience: '8 years'
+    name: 'Teacher',
+    email: 'loading...',
+    phone: '',
+    address: '',
+    joinDate: '',
+    employeeId: '',
+    department: '',
+    subjects: [],
+    qualification: '',
+    experience: ''
   });
 
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await api.get('/teacher/profile');
+        if (response.data.success) {
+          const data = response.data.data;
+          setProfileData({
+            name: data.name,
+            email: data.email,
+            phone: data.phone || 'N/A',
+            qualification: data.qualification || 'N/A',
+            experience: `${data.experienceYears} years`,
+            gender: data.gender,
+            address: data.address ? `${data.address.city}, ${data.address.state}, ${data.address.country}` : 'N/A',
+            joinDate: data.joinedDate ? new Date(data.joinedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A',
+            subjects: data.subjects || [],
+            employeeId: 'TCH' + data.name.length + data.experienceYears, // Generate mock ID
+            department: 'Faculty'
+          });
+        }
+      } catch (error) {
+        console.error("Error fetching header profile:", error);
+      }
+    };
+    fetchProfile();
+  }, []);
+
   const markAsRead = (id) => {
-    setNotifications(notifications.map(notif => 
+    setNotifications(notifications.map(notif =>
       notif.id === id ? { ...notif, read: true } : notif
     ));
   };
@@ -54,47 +82,47 @@ const Header = ({ toggleSidebar, currentPage }) => {
   const unreadCount = notifications.filter(n => !n.read).length;
 
   const getNotificationIcon = (type) => {
-  const icons = {
-    assignment: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <path d="M7 3h10v2H7V3zm0 4h10v2H7V7zm0 4h10v2H7v-2zM5 3h2v18H5V3zm12 0h2v18h-2V3z" 
-          stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    ),
-    schedule: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <path d="M8 2v4M16 2v4M3 9h18M5 12h14v10H5V12z" 
-          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-    result: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <path d="M5 20h14M7 16v-6M12 16v-10M17 16v-3" 
-          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-    announcement: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <path d="M3 10v4l9 3V7L3 10zM21 9v6M16 10v4" 
-          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-    attendance: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M4 20c0-4 4-7 8-7s8 3 8 7" 
-          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    )
-  };
+    const icons = {
+      assignment: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M7 3h10v2H7V3zm0 4h10v2H7V7zm0 4h10v2H7v-2zM5 3h2v18H5V3zm12 0h2v18h-2V3z"
+            stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      ),
+      schedule: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M8 2v4M16 2v4M3 9h18M5 12h14v10H5V12z"
+            stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      ),
+      result: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M5 20h14M7 16v-6M12 16v-10M17 16v-3"
+            stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      ),
+      announcement: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M3 10v4l9 3V7L3 10zM21 9v6M16 10v4"
+            stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      ),
+      attendance: (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M4 20c0-4 4-7 8-7s8 3 8 7"
+            stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )
+    };
 
-  return icons[type] || (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <path d="M12 3a7 7 0 0 1 7 7c0 3-2 5-2 7H7c0-2-2-4-2-7a7 7 0 0 1 7-7zm0 13v2m0-8v4" 
-        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-};
+    return icons[type] || (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M12 3a7 7 0 0 1 7 7c0 3-2 5-2 7H7c0-2-2-4-2-7a7 7 0 0 1 7-7zm0 13v2m0-8v4"
+          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  };
 
 
   return (
@@ -108,7 +136,7 @@ const Header = ({ toggleSidebar, currentPage }) => {
         </div>
         <div className="flex items-center gap-4">
           {/* Notifications Button */}
-          <button 
+          <button
             onClick={() => setIsNotificationOpen(true)}
             className="relative text-gray-500 hover:text-gray-800"
           >
@@ -121,7 +149,7 @@ const Header = ({ toggleSidebar, currentPage }) => {
           </button>
 
           {/* Settings Button */}
-          <button 
+          <button
             onClick={() => setIsSettingsOpen(true)}
             className="text-gray-500 hover:text-gray-800"
           >
@@ -129,18 +157,15 @@ const Header = ({ toggleSidebar, currentPage }) => {
           </button>
 
           {/* Profile Button */}
-          <div 
+          <div
             className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 rounded-xl p-2 transition-colors"
             onClick={() => setIsProfileOpen(true)}
           >
-            <img
-              src={MOCK_USER.avatar}
-              alt="User Avatar"
-              className="w-10 h-10 rounded-full border-2 border-[#2F69FF]"
-              onError={(e) => e.target.src = `https://placehold.co/100x100/2F69FF/FFFFFF?text=T`}
-            />
+            <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center border-2 border-[#2F69FF] text-blue-600 font-bold uppercase">
+              {profileData.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+            </div>
             <div className="hidden md:block">
-              <span className="block text-sm font-medium text-gray-800">{MOCK_USER.name}</span>
+              <span className="block text-sm font-medium text-gray-800">{profileData.name}</span>
               <span className="block text-xs text-gray-500">View Profile</span>
             </div>
           </div>
@@ -190,9 +215,8 @@ const Header = ({ toggleSidebar, currentPage }) => {
                   {notifications.map((notif) => (
                     <div
                       key={notif.id}
-                      className={`p-4 hover:bg-gray-50 transition-colors ${
-                        !notif.read ? 'bg-blue-50' : ''
-                      }`}
+                      className={`p-4 hover:bg-gray-50 transition-colors ${!notif.read ? 'bg-blue-50' : ''
+                        }`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="text-2xl">{getNotificationIcon(notif.type)}</div>
@@ -268,14 +292,12 @@ const Header = ({ toggleSidebar, currentPage }) => {
                         <p className="text-sm text-gray-600">Receive notifications via email</p>
                       </div>
                       <button
-                        onClick={() => setSettings({...settings, emailNotifications: !settings.emailNotifications})}
-                        className={`w-12 h-6 rounded-full transition-colors ${
-                          settings.emailNotifications ? 'bg-blue-500' : 'bg-gray-300'
-                        }`}
+                        onClick={() => setSettings({ ...settings, emailNotifications: !settings.emailNotifications })}
+                        className={`w-12 h-6 rounded-full transition-colors ${settings.emailNotifications ? 'bg-blue-500' : 'bg-gray-300'
+                          }`}
                       >
-                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          settings.emailNotifications ? 'translate-x-6' : 'translate-x-1'
-                        }`}></div>
+                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${settings.emailNotifications ? 'translate-x-6' : 'translate-x-1'
+                          }`}></div>
                       </button>
                     </div>
                     <div className="flex items-center justify-between">
@@ -284,14 +306,12 @@ const Header = ({ toggleSidebar, currentPage }) => {
                         <p className="text-sm text-gray-600">Receive push notifications</p>
                       </div>
                       <button
-                        onClick={() => setSettings({...settings, pushNotifications: !settings.pushNotifications})}
-                        className={`w-12 h-6 rounded-full transition-colors ${
-                          settings.pushNotifications ? 'bg-blue-500' : 'bg-gray-300'
-                        }`}
+                        onClick={() => setSettings({ ...settings, pushNotifications: !settings.pushNotifications })}
+                        className={`w-12 h-6 rounded-full transition-colors ${settings.pushNotifications ? 'bg-blue-500' : 'bg-gray-300'
+                          }`}
                       >
-                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          settings.pushNotifications ? 'translate-x-6' : 'translate-x-1'
-                        }`}></div>
+                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${settings.pushNotifications ? 'translate-x-6' : 'translate-x-1'
+                          }`}></div>
                       </button>
                     </div>
                     <div className="flex items-center justify-between">
@@ -300,14 +320,12 @@ const Header = ({ toggleSidebar, currentPage }) => {
                         <p className="text-sm text-gray-600">Receive weekly performance reports</p>
                       </div>
                       <button
-                        onClick={() => setSettings({...settings, weeklyReports: !settings.weeklyReports})}
-                        className={`w-12 h-6 rounded-full transition-colors ${
-                          settings.weeklyReports ? 'bg-blue-500' : 'bg-gray-300'
-                        }`}
+                        onClick={() => setSettings({ ...settings, weeklyReports: !settings.weeklyReports })}
+                        className={`w-12 h-6 rounded-full transition-colors ${settings.weeklyReports ? 'bg-blue-500' : 'bg-gray-300'
+                          }`}
                       >
-                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          settings.weeklyReports ? 'translate-x-6' : 'translate-x-1'
-                        }`}></div>
+                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${settings.weeklyReports ? 'translate-x-6' : 'translate-x-1'
+                          }`}></div>
                       </button>
                     </div>
                   </div>
@@ -326,14 +344,12 @@ const Header = ({ toggleSidebar, currentPage }) => {
                         <p className="text-sm text-gray-600">Use dark theme</p>
                       </div>
                       <button
-                        onClick={() => setSettings({...settings, darkMode: !settings.darkMode})}
-                        className={`w-12 h-6 rounded-full transition-colors ${
-                          settings.darkMode ? 'bg-blue-500' : 'bg-gray-300'
-                        }`}
+                        onClick={() => setSettings({ ...settings, darkMode: !settings.darkMode })}
+                        className={`w-12 h-6 rounded-full transition-colors ${settings.darkMode ? 'bg-blue-500' : 'bg-gray-300'
+                          }`}
                       >
-                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          settings.darkMode ? 'translate-x-6' : 'translate-x-1'
-                        }`}></div>
+                        <div className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${settings.darkMode ? 'translate-x-6' : 'translate-x-1'
+                          }`}></div>
                       </button>
                     </div>
                   </div>
@@ -350,7 +366,7 @@ const Header = ({ toggleSidebar, currentPage }) => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
                       <select
                         value={settings.language}
-                        onChange={(e) => setSettings({...settings, language: e.target.value})}
+                        onChange={(e) => setSettings({ ...settings, language: e.target.value })}
                         className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         <option>English</option>
@@ -363,7 +379,7 @@ const Header = ({ toggleSidebar, currentPage }) => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Timezone</label>
                       <select
                         value={settings.timezone}
-                        onChange={(e) => setSettings({...settings, timezone: e.target.value})}
+                        onChange={(e) => setSettings({ ...settings, timezone: e.target.value })}
                         className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500"
                       >
                         <option>IST (UTC+5:30)</option>
@@ -423,12 +439,9 @@ const Header = ({ toggleSidebar, currentPage }) => {
                 <X size={24} />
               </button>
               <div className="flex items-center gap-4">
-                <img
-                  src={MOCK_USER.avatar}
-                  alt="User Avatar"
-                  className="w-24 h-24 rounded-full border-4 border-white/30"
-                  onError={(e) => e.target.src = `https://placehold.co/100x100/2F69FF/FFFFFF?text=T`}
-                />
+                <div className="h-24 w-24 rounded-full bg-white/20 flex items-center justify-center border-4 border-white/30 text-3xl font-bold uppercase">
+                  {profileData.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                </div>
                 <div>
                   <h2 className="text-2xl font-bold">{profileData.name}</h2>
                   <p className="text-blue-100">{profileData.employeeId} • {profileData.department}</p>
@@ -500,11 +513,15 @@ const Header = ({ toggleSidebar, currentPage }) => {
                     Teaching Subjects
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {profileData.subjects.map((subject, idx) => (
-                      <span key={idx} className="px-4 py-2 bg-white rounded-full text-sm font-medium text-gray-700 border border-purple-200">
-                        {subject}
-                      </span>
-                    ))}
+                    {profileData.subjects && profileData.subjects.length > 0 ? (
+                      profileData.subjects.map((sub, idx) => (
+                        <span key={idx} className="px-4 py-2 bg-white rounded-full text-sm font-medium text-gray-700 border border-blue-200">
+                          {sub.name} – {sub.className}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-gray-500 italic">No subjects assigned</span>
+                    )}
                   </div>
                 </div>
               </div>

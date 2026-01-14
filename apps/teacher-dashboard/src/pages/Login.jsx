@@ -1,12 +1,17 @@
 import { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import api from '../lib/api'
+import { toast } from 'sonner'
 
-export default function Login({ onNavigate }) {
+export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const { login } = useAuth()
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     setError('')
 
@@ -25,7 +30,30 @@ export default function Login({ onNavigate }) {
       return
     }
 
-    onNavigate(role)
+    try {
+      setLoading(true)
+      const response = await api.post('/auth/login', { email, password })
+
+      if (response.data.success) {
+        const userRole = response.data.role
+
+        // Check if logged-in role matches selected role
+        if ((role === 'teacher' && userRole !== 'TEACHER') ||
+          (role === 'admin' && userRole !== 'ADMIN')) {
+          setError(`This account is not registered as ${role}`)
+          await api.post('/auth/logout')
+          return
+        }
+
+        login(userRole)
+        toast.success(`Welcome back!`)
+      }
+    } catch (err) {
+      console.error('Login error:', err)
+      setError(err.response?.data?.message || 'Login failed. Please check your credentials.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -37,7 +65,7 @@ export default function Login({ onNavigate }) {
         <p className="text-center text-gray-500 mb-8">
           Select your role and login to continue
         </p>
-        
+
         {/* Role Selection */}
         <div className="mb-6">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">
@@ -47,22 +75,20 @@ export default function Login({ onNavigate }) {
             <button
               type="button"
               onClick={() => setRole('admin')}
-              className={`py-3 px-4 rounded-lg font-semibold transition-all duration-300 ${
-                role === 'admin'
-                  ? 'bg-gradient-to-r from-blue-600 to-blue-600 text-white shadow-lg scale-105'
-                  : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-              }`}
+              className={`py-3 px-4 rounded-lg font-semibold transition-all duration-300 ${role === 'admin'
+                ? 'bg-gradient-to-r from-blue-600 to-blue-600 text-white shadow-lg scale-105'
+                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                }`}
             >
               Admin
             </button>
             <button
               type="button"
               onClick={() => setRole('teacher')}
-              className={`py-3 px-4 rounded-lg font-semibold transition-all duration-300 ${
-                role === 'teacher'
-                  ? 'bg-gradient-to-r from-blue-600 to-blue-600 text-white shadow-lg scale-105'
-                  : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-              }`}
+              className={`py-3 px-4 rounded-lg font-semibold transition-all duration-300 ${role === 'teacher'
+                ? 'bg-gradient-to-r from-blue-600 to-blue-600 text-white shadow-lg scale-105'
+                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                }`}
             >
               Teacher
             </button>
@@ -109,13 +135,14 @@ export default function Login({ onNavigate }) {
 
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-blue-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-blue-700 transform hover:scale-105 transition-all duration-300 shadow-lg"
+            disabled={loading}
+            className="w-full bg-gradient-to-r from-blue-600 to-blue-600 text-white py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-blue-700 transform hover:scale-105 transition-all duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
           >
-            Login as {role ? role.charAt(0).toUpperCase() + role.slice(1) : '...'}
+            {loading ? 'Logging in...' : `Login as ${role ? role.charAt(0).toUpperCase() + role.slice(1) : '...'}`}
           </button>
         </form>
 
-        
+
       </div>
     </div>
   )

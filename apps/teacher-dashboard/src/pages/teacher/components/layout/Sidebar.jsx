@@ -1,8 +1,8 @@
 // Sidebar component 
 import React from 'react';
 import {
-  LayoutDashboard, Users, ClipboardCheck, BookCopy, FileEdit, FileText, 
-  Calendar, Briefcase, Video
+  LayoutDashboard, Users, ClipboardCheck, BookCopy, FileEdit, FileText,
+  Calendar, Briefcase, Video, Megaphone
 } from 'lucide-react';
 
 const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen }) => {
@@ -13,6 +13,7 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
     { name: "Subject", icon: Briefcase },
     { name: "Classes", icon: Users },
     { name: "Assignments", icon: ClipboardCheck },
+    { name: "Announcements", icon: Megaphone },
     { name: "Notes", icon: BookCopy },
     { name: "Exams", icon: FileEdit },
     { name: "Report Card", icon: FileText },
@@ -41,16 +42,15 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
         title={!isExpanded ? name : ''}
       >
         <div className={`${isActive ? 'animate-pulse' : ''}`}>
-          <Icon 
-            size={22} 
-            className={`${!isExpanded ? '' : 'mr-3'} flex-shrink-0 transition-transform duration-300 group-hover:scale-110`} 
+          <Icon
+            size={22}
+            className={`${!isExpanded ? '' : 'mr-3'} flex-shrink-0 transition-transform duration-300 group-hover:scale-110`}
             strokeWidth={2.5}
           />
         </div>
-        <span 
-          className={`font-semibold transition-all duration-300 whitespace-nowrap overflow-hidden ${
-            !isExpanded ? 'w-0 opacity-0' : 'w-auto opacity-100'
-          }`}
+        <span
+          className={`font-semibold transition-all duration-300 whitespace-nowrap overflow-hidden ${!isExpanded ? 'w-0 opacity-0' : 'w-auto opacity-100'
+            }`}
         >
           {name}
         </span>
@@ -86,14 +86,12 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
       >
         {/* Logo Section */}
         <div className="flex items-center justify-center p-[-2] mb-2">
-          <div className={`transition-all duration-300 overflow-hidden ${
-            !isExpanded ? 'w-10 h-10' : 'w-full'
-          }`}>
+          <div className={`transition-all duration-300 overflow-hidden ${!isExpanded ? 'w-10 h-10' : 'w-full'
+            }`}>
             <div className={`flex items-center ${!isExpanded ? 'justify-center' : 'justify-start'} gap-3`}>
-              <span 
-                className={`text-xl font-bold whitespace-nowrap transition-all duration-300 ${
-                  !isExpanded ? 'w-0 opacity-0' : 'w-auto opacity-100'
-                }`}
+              <span
+                className={`text-xl font-bold whitespace-nowrap transition-all duration-300 ${!isExpanded ? 'w-0 opacity-0' : 'w-auto opacity-100'
+                  }`}
               >
                 EduPortal
               </span>
@@ -106,10 +104,9 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
 
         {/* Navigation */}
         <nav className="flex-1 space-y-2 overflow-x-hidden overflow-y-auto custom-scrollbar">
-          <span 
-            className={`px-4 text-xs font-semibold text-white/60 uppercase tracking-wider transition-all duration-300 block mb-3 ${
-              !isExpanded ? 'opacity-0 h-0' : 'opacity-100 h-auto'
-            }`}
+          <span
+            className={`px-4 text-xs font-semibold text-white/60 uppercase tracking-wider transition-all duration-300 block mb-3 ${!isExpanded ? 'opacity-0 h-0' : 'opacity-100 h-auto'
+              }`}
           >
             MENU
           </span>
@@ -120,9 +117,8 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
 
         {/* Footer decoration */}
         <div className="mt-auto pt-4">
-          <div className={`h-1 bg-gradient-to-r from-white/0 via-white/40 to-white/0 rounded-full transition-all duration-300 ${
-            !isExpanded ? 'opacity-50' : 'opacity-100'
-          }`}></div>
+          <div className={`h-1 bg-gradient-to-r from-white/0 via-white/40 to-white/0 rounded-full transition-all duration-300 ${!isExpanded ? 'opacity-50' : 'opacity-100'
+            }`}></div>
         </div>
       </aside>
 

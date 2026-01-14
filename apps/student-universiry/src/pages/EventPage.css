@@ -74,19 +74,21 @@
 
 .event-ongoing-card {
   /* background-color handled by JSX */
-  border-radius: 18px;
-  padding: 20px;
+  border-radius: 24px;
+  padding: 24px;
   box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-height: 180px;
   font-family: 'Poppins', sans-serif;
+  transition: all 0.3s ease;
 }
 
 .event-ongoing-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  margin-bottom: 12px;
 }
 
 .event-ongoing-percentage {
@@ -108,10 +110,11 @@
 }
 
 .event-ongoing-name {
-  font-size: 16px;
-  font-weight: 500;
-  color: #475569;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e293b;
   font-family: 'Poppins', sans-serif;
+  text-transform: capitalize;
 }
 
 .dark-mode .event-ongoing-name {
@@ -170,8 +173,8 @@
   position: relative;
   display: flex;
   gap: 24px;
-  min-height: 480px;
-  overflow: hidden;
+  min-height: 1250px;
+  overflow: visible;
 }
 
 .event-time-labels {
@@ -203,7 +206,7 @@
 .event-schedule-items {
   position: relative;
   flex: 1;
-  min-height: 480px;
+  min-height: 1250px;
   padding-left: 0;
   padding-right: 0;
   overflow: visible;
@@ -257,7 +260,7 @@
 .event-schedule-content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
 }
 
 .event-schedule-header {
@@ -668,7 +671,7 @@
 
   .event-today-timeline {
     gap: 16px !important;
-    min-height: 420px !important;
+    min-height: 1150px !important;
   }
 
   .event-time-labels {
@@ -682,7 +685,7 @@
   }
 
   .event-schedule-items {
-    min-height: 420px !important;
+    min-height: 1150px !important;
   }
 
   .event-schedule-item {
@@ -836,7 +839,7 @@
 
   .event-today-timeline {
     gap: 24px !important;
-    min-height: 480px !important;
+    min-height: 1250px !important;
   }
 
   .event-time-labels {
@@ -850,7 +853,7 @@
   }
 
   .event-schedule-items {
-    min-height: 480px !important;
+    min-height: 1250px !important;
   }
 
   .event-schedule-item {
@@ -1181,4 +1184,45 @@
 
 .dark .event-calendar-legend {
   color: #d1d5db !important;
+}
+
+/* Modal Animations */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out forwards;
+}
+
+.animate-zoom-in {
+  animation: zoom-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Custom scrollbar for modal content if needed */
+.modal-content-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.modal-content-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
 }

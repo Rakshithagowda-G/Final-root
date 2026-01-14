@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSidebar } from "@/contexts/SidebarContext";
 import { useProfile } from "@/contexts/ProfileContext";
-import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu } from "lucide-react";
+import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu, Calendar, FileEdit } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const { isCollapsed, setIsCollapsed } = useSidebar();
   const { setProfileDialogOpen, profileData } = useProfile();
-  
+
   // Mobile menu state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -23,10 +23,10 @@ const Sidebar = () => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 1024);
     };
-    
+
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    
+
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
@@ -42,7 +42,7 @@ const Sidebar = () => {
     } else {
       document.body.style.overflow = 'unset';
     }
-    
+
     return () => {
       document.body.style.overflow = 'unset';
     };
@@ -57,13 +57,17 @@ const Sidebar = () => {
     { icon: LayoutDashboard, label: "Dashboard", path: "/" },
     { icon: Mail, label: "Requests", path: "/requests" },
     { icon: Users, label: "Teachers", path: "/teachers" },
-    { icon: GraduationCap, label: "Students", path: "/students" },
+    { icon: GraduationCap, label: "Students", path: "/admin/students" },
     { icon: UserCircle, label: "Parents", path: "/parents" },
     { icon: BookOpen, label: "Subjects", path: "/subjects" },
+    { icon: Calendar, label: "Timetable", path: "/admin/timetable" },
     { icon: CheckSquare, label: "Attendance", path: "/attendance" },
     { icon: Award, label: "Results", path: "/results" },
     { icon: Megaphone, label: "Announcements", path: "/announcements" },
+    { icon: Layers, label: "Create Class", path: "/admin/create-class" },
+    { icon: FileEdit, label: "Schedule Exams", path: "/admin/exams" },
   ];
+
 
   const MenuItem = ({ item, isActive }) => {
     const content = (
@@ -127,14 +131,14 @@ const Sidebar = () => {
 
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
-        <div 
+        <div
           className="lg:hidden fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <aside 
+      <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 bg-sidebar flex flex-col transition-all duration-300 ease-in-out h-screen shadow-lg",
           // Mobile styles
@@ -176,17 +180,17 @@ const Sidebar = () => {
             </Button>
           )}
         </div>
-        
+
         {/* Navigation Menu */}
         <nav className="flex-1 p-3 md:p-4 space-y-1 overflow-y-auto scrollbar-hide">
           {menuItems.map((item) => (
             <MenuItem key={item.path} item={item} />
           ))}
         </nav>
-        
+
         {/* Admin Profile Section */}
         <div className="p-3 md:p-4 border-t border-sidebar-border/30">
-          <div 
+          <div
             className={cn(
               "flex items-center gap-3 rounded-lg hover:bg-sidebar-hover transition-colors cursor-pointer",
               isCollapsed && !isMobile ? "px-2 py-3 justify-center" : "px-3 md:px-4 py-3"
@@ -196,9 +200,9 @@ const Sidebar = () => {
               setIsMobileMenuOpen(false);
             }}
           >
-            <div 
+            <div
               className="w-10 h-10 rounded-full bg-sidebar-accent text-sidebar-foreground flex items-center justify-center font-semibold flex-shrink-0 overflow-hidden"
-              style={{ 
+              style={{
                 backgroundImage: profileData.profilePicture ? `url(${profileData.profilePicture})` : 'none',
                 backgroundSize: 'cover',
                 backgroundPosition: 'center'
@@ -217,7 +221,7 @@ const Sidebar = () => {
       </aside>
 
       {/* Spacer for desktop to prevent content overlap */}
-      <div 
+      <div
         className={cn(
           "hidden lg:block transition-all duration-300",
           isCollapsed ? "w-20" : "w-64"

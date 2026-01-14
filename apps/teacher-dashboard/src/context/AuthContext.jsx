@@ -1,27 +1,54 @@
-import { createContext, useState, useContext } from 'react'
+import { createContext, useState, useContext, useEffect } from 'react'
+import api from '../lib/api'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [role, setRole] = useState(null)
+  const [loading, setLoading] = useState(true)
 
-  function login(email, password, role) {
-    if (email && password) {
-      const userData = { email, role }
-      setUser(userData)
-      localStorage.setItem('user', JSON.stringify(userData))
-      return true
+  const checkSession = async () => {
+    try {
+      const response = await api.get('/auth/session')
+      if (response.data.success && response.data.isAuthenticated) {
+        setIsAuthenticated(true)
+        setRole(response.data.role)
+      } else {
+        setIsAuthenticated(false)
+        setRole(null)
+      }
+    } catch (error) {
+      console.error('Session check failed:', error)
+      setIsAuthenticated(false)
+      setRole(null)
+    } finally {
+      setLoading(false)
     }
-    return false
   }
 
-  function logout() {
-    setUser(null)
-    localStorage.removeItem('user')
+  useEffect(() => {
+    checkSession()
+  }, [])
+
+  const login = (userRole) => {
+    setIsAuthenticated(true)
+    setRole(userRole)
+  }
+
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout')
+    } catch (error) {
+      console.error('Logout error:', error)
+    } finally {
+      setIsAuthenticated(false)
+      setRole(null)
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, role, loading, login, logout, checkSession }}>
       {children}
     </AuthContext.Provider>
   )

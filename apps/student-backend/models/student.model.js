@@ -1,23 +1,59 @@
 import mongoose from 'mongoose';
 
-const studentSchema = new mongoose.Schema({
-    studentId: { type: String, required: true, unique: true },
-    fullName: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    dob: { type: Date },
-    phone: { type: String },
-    course: { type: String },
-    profileImage: { type: String },
-    schoolType: {
-        type: String,
-        required: true,
-        enum: ["PRIMARY", "MIDDLE", "UNIVERSITY"]
+const studentSchema = new mongoose.Schema(
+    {
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User',
+            required: true,
+        },
+        studentId: {
+            type: String,
+            required: true,
+            unique: true,
+            trim: true,
+        },
+        name: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        fullName: {
+            type: String,
+            trim: true,
+        },
+        email: {
+            type: String,
+            trim: true,
+        },
+        schoolType: {
+            type: String,
+            enum: ['PRIMARY', 'MIDDLE', 'UNIVERSITY'],
+            uppercase: true
+        },
+        class: {
+            type: String,
+            trim: true
+        },
+        classId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Class',
+            required: true,
+        },
+        parentId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Parent',
+        },
     },
-    educationLevel: { type: String }, // Normalized level (primary, middle, university)
-    class: { type: String, required: true },
-    grade: { type: String }, // Optional alternative to class
-    section: { type: String, required: true },
-    createdAt: { type: Date, default: Date.now }
-}, { collection: 'students' });
+    {
+        timestamps: true,
+        collection: 'students',
+    }
+);
 
-export default mongoose.model('Student', studentSchema);
+// NON-UNIQUE helper indexes only
+studentSchema.index({ userId: 1 });
+studentSchema.index({ classId: 1 });
+
+const Student = mongoose.model('Student', studentSchema);
+export default Student;

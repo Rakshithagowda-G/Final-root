@@ -10,7 +10,9 @@ import AnnouncementsPage from "./pages/AnnouncementsPage";
 import { ProfilePage } from "./components/ui/profile-page";
 
 import StudentDashboardPage from "./pages/StudentDashboardPage";
+import AssignmentsPage from "./pages/AssignmentsPage";
 import ResultsPage from "./pages/ResultsPage";
+import ExamPage from "./pages/ExamPage";
 export function Router() {
   return (
     <BrowserRouter>
@@ -24,8 +26,9 @@ export function Router() {
         <Route path="/courses-detail/:courseId" element={<CoursesDetailPage />} />
         <Route path="/profile" element={<PageWithSidebar><ProfilePage /></PageWithSidebar>} />
 
-        <Route path="/assignment" element={<StudentDashboardPage />} />
+        <Route path="/assignment" element={<AssignmentsPage />} />
         <Route path="/results" element={<ResultsPage />} />
+        <Route path="/exams" element={<ExamPage />} />
         {/* Add more routes here as needed */}
       </Routes>
     </BrowserRouter>

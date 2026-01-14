@@ -356,47 +356,53 @@ const LoginRegister = () => {
     e.preventDefault();
     if (loading) return;
 
-    if (otpRequested) {
-      const otpValue = getOtpValue();
-      if (otpValue.length !== 6) {
-        showToast("Please enter the 6-digit OTP.");
-        return;
-      }
-      setLoading(true);
-      try {
-        await new Promise((res) => setTimeout(res, 1000));
-        setOtpVerified(true);
-        setTimeout(() => {
-          setOtpVerified(false);
-          showToast("OTP verified — logged in.");
-          // Redirect based on role after OTP verification
-          redirectToRoleApp();
-        }, 800);
-      } catch (err) {
-        showToast("OTP verification failed.");
-      } finally {
-        setLoading(false);
-      }
-    } else {
-      // Validate email before login
-      if (!isEmailValid) {
-        showToast("Please enter a valid email address.");
-        return;
-      }
+    // Validate email format
+    if (!validateEmail(email)) {
+      showToast("Please enter a valid email address.");
+      return;
+    }
 
-      setLoading(true);
-      try {
-        await new Promise((res) => setTimeout(res, 800));
-        showToast("Logged in (simulated).");
-        // Redirect based on role after login
+    if (!password.trim()) {
+      showToast("Please enter your password.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Real API Call to student-backend
+      const response = await fetch("http://localhost:3002/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ email, password }),
+        // Crucial for session cookies to be saved/sent
+        credentials: "include"
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        showToast("Login successful!");
+
+        // Success animation or slight delay before redirect
         setTimeout(() => {
-          redirectToRoleApp();
-        }, 500);
-      } catch (err) {
-        showToast("Login failed.");
-      } finally {
-        setLoading(false);
+          if (data.role === "STUDENT") {
+            window.location.href = "http://localhost:5173";
+          } else {
+            // For other roles, use existing logic if needed, 
+            // but requirements mostly focused on Student for now
+            redirectToRoleApp();
+          }
+        }, 800);
+      } else {
+        showToast(data.message || "Login failed. Please check your credentials.");
       }
+    } catch (err) {
+      console.error("Login API Error:", err);
+      showToast("Could not connect to the authentication server.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -498,55 +504,7 @@ const LoginRegister = () => {
                   <FaLock className="icon" />
                 </div>
 
-                {!otpRequested && (
-                  <div className="otp-request-block">
-                    <button
-                      className="secondary"
-                      type="button"
-                      onClick={handleRequestOtp}
-                      disabled={isOtpButtonDisabled}
-                      aria-disabled={isOtpButtonDisabled}
-                      title={
-                        !isEmailValid && email.length > 0
-                          ? "Please enter a valid email address"
-                          : !password.trim()
-                            ? "Please enter your password"
-                            : otpCooldown > 0
-                              ? `Wait ${otpCooldown} seconds`
-                              : "Click to request OTP"
-                      }
-                    >
-                      {otpCooldown > 0 ? `Request again in ${otpCooldown}s` : "Request OTP"}
-                    </button>
-                  </div>
-                )}
 
-                {otpRequested && (
-                  <>
-                    <div className="otp-confirm">
-                      <small>
-                        OTP sent to <strong>{maskEmail(email)}</strong>
-                      </small>
-                    </div>
-
-                    <div className="otp-boxes" onPaste={handleOtpPaste} aria-label="Enter 6-digit OTP">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <input
-                          key={i}
-                          ref={(el) => (otpRefs.current[i] = el)}
-                          inputMode="numeric"
-                          pattern="\d"
-                          maxLength={1}
-                          className="otp-box"
-                          value={otpDigits[i]}
-                          onChange={(ev) => handleOtpInput(i, ev.target.value)}
-                          onKeyDown={(ev) => handleOtpKeyDown(i, ev)}
-                          aria-label={`OTP digit ${i + 1}`}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
 
                 <div className="remember-forgot">
                   <label>

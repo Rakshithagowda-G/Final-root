@@ -1,27 +1,17 @@
 import express from 'express';
 import {
-    getResultOverview,
-    getSubjectWiseMarks,
-    getPerformanceChart,
-    getTopSubjects,
-    getTeacherRemarks
-} from '../controllers/student.results.controller.js';
+    getLatestStudentResult,
+    getStudentLegacyResults,
+    getExamResult
+} from '../controllers/exam.controller.js';
+import { requireStudentAuth } from '../middlewares/studentAuth.js';
 
 const router = express.Router();
 
-// 1) Result Overview (Header)
-router.get('/overview', getResultOverview);
+router.use(requireStudentAuth);
 
-// 2) Subject Wise Marks (Table/Progress)
-router.get('/subjects', getSubjectWiseMarks);
-
-// 3) Performance Chart (Donut/Pie)
-router.get('/performance', getPerformanceChart);
-
-// 4) Top Performing Subjects
-router.get('/top-subjects', getTopSubjects);
-
-// 5) Teacher Remarks
-router.get('/remarks', getTeacherRemarks);
+router.get('/latest', getLatestStudentResult);
+router.get('/', getStudentLegacyResults);
+router.get('/:examId', getExamResult);
 
 export default router;

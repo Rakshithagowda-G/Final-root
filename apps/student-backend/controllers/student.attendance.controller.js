@@ -1,6 +1,8 @@
-import AttendanceSnapshot from '../models/attendance.model.js';
+import AttendanceSnapshot from '../models/attendanceSnapshot.model.js';
+import Attendance from '../models/attendance.model.js';
 import Student from '../models/student.model.js';
 import Course from '../models/course.model.js';
+import Assignment from '../models/assignment.model.js';
 
 const getStudentId = (req) => req.user?.studentId || req.query.studentId;
 
@@ -50,10 +52,8 @@ const resolveAttendanceSnapshot = async (studentId) => {
 
 export const getHeaderStats = async (req, res) => {
     try {
-        const studentId = getStudentId(req);
-        const snapshot = await resolveAttendanceSnapshot(studentId);
-
-        if (!snapshot) {
+        const student = await Student.findOne({ userId: req.user.userId });
+        if (!student) {
             return res.status(200).json({
                 totalClasses: 0,
                 attended: 0,
@@ -63,17 +63,27 @@ export const getHeaderStats = async (req, res) => {
             });
         }
 
-        const attended = snapshot.presentCount || 0;
-        const absent = snapshot.absentCount || 0;
-        const leaves = snapshot.leaveCount || (snapshot.days ? snapshot.days.filter(d => d.status === "Leave").length : 0);
-        const totalClasses = attended + absent + leaves;
+        const stats = await Attendance.aggregate([
+            { $match: { studentId: student._id } },
+            {
+                $group: {
+                    _id: null,
+                    attended: { $sum: { $cond: [{ $eq: ["$status", "PRESENT"] }, 1, 0] } },
+                    absent: { $sum: { $cond: [{ $eq: ["$status", "ABSENT"] }, 1, 0] } },
+                    total: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const result = stats[0] || { attended: 0, absent: 0, total: 0 };
+        const percentage = result.total > 0 ? (result.attended / result.total) * 100 : 0;
 
         res.status(200).json({
-            totalClasses,
-            attended,
-            absent,
-            leaves,
-            attendancePercentage: snapshot.attendancePercentage || 0
+            totalClasses: result.total,
+            attended: result.attended,
+            absent: result.absent,
+            leaves: 0,
+            attendancePercentage: Math.round(percentage * 10) / 10
         });
     } catch (error) {
         console.error('Error in getHeaderStats:', error);
@@ -118,25 +128,36 @@ export const getMonthlyRate = async (req, res) => {
 
 export const getAttendanceSummary = async (req, res) => {
     try {
-        const studentId = getStudentId(req);
-        const snapshot = await resolveAttendanceSnapshot(studentId);
-
-        if (!snapshot) {
-            return res.status(200).json({ present: 0, absent: 0, leaves: 0 });
+        const student = await Student.findOne({ userId: req.user.userId });
+        if (!student) {
+            return res.status(200).json({ totalClasses: 0, attended: 0, absent: 0, leaves: 0, attendancePercentage: 0 });
         }
 
-        const attended = snapshot.presentCount || 0;
-        const absent = snapshot.absentCount || 0;
-        const leaves = snapshot.leaveCount || (snapshot.days ? snapshot.days.filter(d => d.status === "Leave").length : 0);
+        const stats = await Attendance.aggregate([
+            { $match: { studentId: student._id } },
+            {
+                $group: {
+                    _id: null,
+                    attended: { $sum: { $cond: [{ $eq: ["$status", "PRESENT"] }, 1, 0] } },
+                    absent: { $sum: { $cond: [{ $eq: ["$status", "ABSENT"] }, 1, 0] } },
+                    total: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const result = stats[0] || { attended: 0, absent: 0, total: 0 };
+        const percentage = result.total > 0 ? (result.attended / result.total) * 100 : 0;
 
         res.status(200).json({
-            present: attended,
-            absent: absent,
-            leaves: leaves
+            totalClasses: result.total,
+            attended: result.attended,
+            absent: result.absent,
+            leaves: 0,
+            attendancePercentage: Math.round(percentage * 10) / 10
         });
     } catch (error) {
         console.error('Error in getAttendanceSummary:', error);
-        res.status(200).json({ present: 0, absent: 0, leaves: 0 });
+        res.status(200).json({ totalClasses: 0, attended: 0, absent: 0, leaves: 0, attendancePercentage: 0 });
     }
 };
 
@@ -193,5 +214,160 @@ export const getSubjectWiseAttendance = async (req, res) => {
     } catch (error) {
         console.error('Error in getSubjectWiseAttendance:', error);
         res.status(200).json([]);
+    }
+};
+
+/**
+ * Phase 2A - Monthly Attendance
+ * GET /api/student/attendance/monthly
+ */
+export const getMonthlyAttendance = async (req, res) => {
+    try {
+        const student = await Student.findOne({ userId: req.user.userId });
+        if (!student) return res.status(404).json({ success: false, message: "Student not found" });
+
+        const aggregation = await Assignment.aggregate([
+            { $match: { classId: student.classId, status: "Active" } },
+            {
+                $lookup: {
+                    from: "attendances",
+                    let: { asgId: "$_id" },
+                    pipeline: [
+                        {
+                            $match: {
+                                $expr: {
+                                    $and: [
+                                        { $eq: ["$assignmentId", "$$asgId"] },
+                                        { $eq: ["$studentId", student._id] }
+                                    ]
+                                }
+                            }
+                        }
+                    ],
+                    as: "attendanceRecord"
+                }
+            },
+            { $unwind: { path: "$attendanceRecord", preserveNullAndEmptyArrays: true } },
+            {
+                $group: {
+                    _id: {
+                        year: { $year: "$createdAt" },
+                        month: { $month: "$createdAt" }
+                    },
+                    totalClasses: { $sum: 1 },
+                    present: {
+                        $sum: {
+                            $cond: [{ $eq: ["$attendanceRecord.status", "PRESENT"] }, 1, 0]
+                        }
+                    }
+                }
+            },
+            {
+                $project: {
+                    year: "$_id.year",
+                    monthNumber: "$_id.month",
+                    totalClasses: 1,
+                    present: 1,
+                    absent: { $subtract: ["$totalClasses", "$present"] }
+                }
+            },
+            { $sort: { year: -1, monthNumber: -1 } }
+        ]);
+
+        const months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+        const formatted = aggregation.map(item => ({
+            month: months[item.monthNumber],
+            totalClasses: item.totalClasses,
+            present: item.present,
+            absent: item.absent,
+            attendancePercentage: item.totalClasses > 0 ? Math.round((item.present / item.totalClasses) * 100) : 0
+        }));
+
+        res.status(200).json({
+            year: aggregation[0]?.year || new Date().getFullYear(),
+            monthly: formatted
+        });
+    } catch (error) {
+        console.error("Monthly Attendance Error:", error);
+        res.status(500).json({ success: false, message: "Error fetching monthly attendance" });
+    }
+};
+
+/**
+ * Phase 2B - Subject-wise Attendance
+ * GET /api/student/attendance/subjects
+ */
+export const getSubjectAttendance = async (req, res) => {
+    try {
+        const student = await Student.findOne({ userId: req.user.userId });
+        if (!student) return res.status(404).json({ success: false, message: "Student not found" });
+
+        const aggregation = await Assignment.aggregate([
+            { $match: { classId: student.classId, status: "Active" } },
+            {
+                $lookup: {
+                    from: "subjects",
+                    localField: "subjectId",
+                    foreignField: "_id",
+                    as: "subjectDetails"
+                }
+            },
+            { $unwind: "$subjectDetails" },
+            {
+                $lookup: {
+                    from: "attendances",
+                    let: { asgId: "$_id" },
+                    pipeline: [
+                        {
+                            $match: {
+                                $expr: {
+                                    $and: [
+                                        { $eq: ["$assignmentId", "$$asgId"] },
+                                        { $eq: ["$studentId", student._id] }
+                                    ]
+                                }
+                            }
+                        }
+                    ],
+                    as: "attendanceRecord"
+                }
+            },
+            { $unwind: { path: "$attendanceRecord", preserveNullAndEmptyArrays: true } },
+            {
+                $group: {
+                    _id: "$subjectId",
+                    subjectName: { $first: "$subjectDetails.name" },
+                    totalClasses: { $sum: 1 },
+                    present: {
+                        $sum: {
+                            $cond: [{ $eq: ["$attendanceRecord.status", "PRESENT"] }, 1, 0]
+                        }
+                    }
+                }
+            },
+            {
+                $project: {
+                    subjectId: "$_id",
+                    subjectName: 1,
+                    totalClasses: 1,
+                    present: 1,
+                    absent: { $subtract: ["$totalClasses", "$present"] },
+                    attendancePercentage: {
+                        $cond: [
+                            { $gt: ["$totalClasses", 0] },
+                            { $round: [{ $multiply: [{ $divide: ["$present", "$totalClasses"] }, 100] }] },
+                            0
+                        ]
+                    }
+                }
+            },
+            { $sort: { subjectName: 1 } }
+        ]);
+
+        res.status(200).json(aggregation);
+    } catch (error) {
+        console.error("Subject Attendance Error:", error);
+        res.status(500).json({ success: false, message: "Error fetching subject attendance" });
     }
 };

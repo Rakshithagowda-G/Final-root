@@ -34,11 +34,11 @@ function StudentDetailsPage() {
       try {
         setLoading(true);
         const [header, monthly, summary, subjects, welcome] = await Promise.all([
-          getAttendanceHeader(studentId),
-          getAttendanceMonthlyRate(studentId),
-          getAttendanceSummary(studentId),
-          getSubjectWiseAttendance(studentId),
-          getWelcomeData(studentId)
+          getAttendanceHeader(),
+          getAttendanceMonthlyRate(),
+          getAttendanceSummary(),
+          getSubjectWiseAttendance(),
+          getWelcomeData()
         ]);
 
         setHeaderData(header);
@@ -56,7 +56,7 @@ function StudentDetailsPage() {
     };
 
     fetchAttendanceData();
-  }, [studentId]);
+  }, []);
 
   if (loading) {
     return (
@@ -120,7 +120,7 @@ function StudentDetailsPage() {
                 <div className="xl:col-span-4 @[media(min-width:1024px)_and_(max-width:1366px)]:col-span-1 space-y-4 sm:space-y-6">
                   <AttendanceRate
                     rate={headerData?.attendancePercentage}
-                    monthlyData={monthlyData?.monthlyRates}
+                    monthlyData={monthlyData?.monthly}
                   />
                 </div>
 
@@ -130,7 +130,7 @@ function StudentDetailsPage() {
                     {summaryData ? (
                       <div className="flex flex-col xl:flex-row flex-wrap gap-4 sm:gap-6 justify-center items-center">
                         <VerticalMetric
-                          value={summaryData.present}
+                          value={summaryData.attended}
                           label="Total Present"
                           icon={<CheckCircle className="w-4 h-4 text-white" />}
                           bgColor="bg-blue-50"

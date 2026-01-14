@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar";
-import { LayoutDashboard, UserCog, Settings, LogOut, BookOpen, Calendar, ClipboardCheck, FileText, CheckSquare, BarChart3, Bell, Search, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Trophy } from "lucide-react";
+import { LayoutDashboard, UserCog, Settings, LogOut, BookOpen, Calendar, ClipboardCheck, FileText, CheckSquare, BarChart3, Bell, Search, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Trophy, Loader2 } from "lucide-react";
 import { PiBooksFill } from 'react-icons/pi';
 import { motion } from "framer-motion";
 import { DashboardNavbar } from "@/components/ui/dashboard-navbar";
@@ -14,6 +14,7 @@ import { StudentPerformance } from "@/components/ui/student-performance";
 import { ClassWallMessages } from "@/components/ui/class-wall-messages";
 import { DueAssignments } from "@/components/ui/due-assignments";
 import { useTheme } from "../../context/ThemeContext";
+import { getLatestAnnouncements, getWelcomeData } from "@/lib/api";
 
 
 export function SidebarDemo() {
@@ -23,6 +24,33 @@ export function SidebarDemo() {
   const [searchParams] = useSearchParams();
   // Temporary development fallback to Primary Student-3 (STU003)
   const studentId = searchParams.get('studentId') || 'STU003';
+
+  const [data, setData] = useState({
+    welcome: null,
+    announcements: []
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+        const [welcome, announcements] = await Promise.all([
+          getWelcomeData(studentId),
+          getLatestAnnouncements(studentId)
+        ]);
+        setData({ welcome, announcements });
+      } catch (err) {
+        console.error("Error fetching dashboard data:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (studentId) {
+      fetchDashboardData();
+    }
+  }, [studentId]);
 
   const links = [
     {
@@ -72,6 +100,13 @@ export function SidebarDemo() {
       href: `/results?studentId=${studentId}`,
       icon: (
         <Trophy className="text-white h-5 w-5 flex-shrink-0" />
+      ),
+    },
+    {
+      label: "Exams",
+      href: `/exams?studentId=${studentId}`,
+      icon: (
+        <CheckSquare className="text-white h-5 w-5 flex-shrink-0" />
       ),
     },
     {
@@ -132,15 +167,20 @@ export function SidebarDemo() {
         </SidebarBody>
       </Sidebar>
       <div className="flex-1 min-w-0 h-full">
-        {currentPage === "profile" ? (
+        {loading ? (
+          <div className="flex flex-1 items-center justify-center h-full bg-slate-50">
+            <Loader2 className="w-12 h-12 animate-spin text-purple-500" />
+          </div>
+        ) : currentPage === "profile" ? (
           <ProfilePage onBackToDashboard={() => setCurrentPage("dashboard")} />
         ) : (
-          <Dashboard onProfileClick={() => setCurrentPage("profile")} />
+          <Dashboard onProfileClick={() => setCurrentPage("profile")} data={data} />
         )}
       </div>
     </div>
   );
 }
+
 
 export const Logo = () => {
   return (
@@ -172,7 +212,7 @@ export const LogoIcon = () => {
 };
 
 // Home Page Dashboard Component
-const Dashboard = ({ onProfileClick }) => {
+const Dashboard = ({ onProfileClick, data }) => {
   const { mode } = useTheme();
   const isDark = mode === 'dark';
 
@@ -440,7 +480,7 @@ const Dashboard = ({ onProfileClick }) => {
             {/* NEST HUB LAYOUT (980px-1040px) - Hidden on other breakpoints */}
             {/* Welcome Card */}
             <div className="nest-welcome" style={{ display: 'none' }}>
-              <WelcomeCard isDark={isDark} />
+              <WelcomeCard isDark={isDark} welcome={data.welcome} />
             </div>
 
             {/* Stacked Cards - Assignments + Watch Lessons */}
@@ -456,7 +496,7 @@ const Dashboard = ({ onProfileClick }) => {
 
             {/* Announcements */}
             <div className="nest-announce" style={{ display: 'none' }}>
-              <ClassWallMessages />
+              <ClassWallMessages announcements={data.announcements} />
             </div>
 
             {/* Performance Pie Chart */}
@@ -484,7 +524,7 @@ const Dashboard = ({ onProfileClick }) => {
 
               {/* Announcements */}
               <div className="md:col-span-1 lg:col-span-3 nest-item-messages announcements-wrapper">
-                <ClassWallMessages />
+                <ClassWallMessages announcements={data.announcements} />
               </div>
             </div>
 
@@ -508,7 +548,7 @@ const Dashboard = ({ onProfileClick }) => {
 };
 
 // Individual Card Components for Nest Hub Layout
-const WelcomeCard = ({ isDark }) => {
+const WelcomeCard = ({ isDark, welcome }) => {
   const isHomePage = window.location.pathname === '/';
   return (
     <motion.div
@@ -521,7 +561,7 @@ const WelcomeCard = ({ isDark }) => {
     >
       <div className="flex-1 min-w-0 space-y-1 md:space-y-0.5 lg:space-y-2 z-10">
         <h3 className="text-lg md:text-sm lg:text-lg font-bold line-clamp-2 leading-tight text-white">
-          Welcome Rakshitha
+          Welcome {welcome?.fullName || "Student"}
         </h3>
         <p className="text-[11px] md:text-[10px] lg:text-[11px] leading-tight opacity-90 line-clamp-2 text-white">
           Welcome to your student dashboard.
