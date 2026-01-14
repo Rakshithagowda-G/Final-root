@@ -35,12 +35,16 @@ function AppContent() {
   return <Login />
 }
 
+import { BrowserRouter } from 'react-router-dom';
+
 function App() {
   return (
-    <AuthProvider>
-      <Toaster position="top-right" richColors />
-      <AppContent />
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <Toaster position="top-right" richColors />
+        <AppContent />
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
 

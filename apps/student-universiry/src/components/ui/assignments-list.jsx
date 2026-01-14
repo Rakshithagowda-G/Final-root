@@ -49,12 +49,20 @@ const StatusBadge = ({ status }) => {
     );
 };
 
-export const AssignmentsList = () => {
+export const AssignmentsList = ({ data }) => {
     const { darkMode } = useDarkMode();
     const [assignments, setAssignments] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (data) {
+            // Transform props data if necessary or use directly
+            // Backend sends: { assignmentId, title, subject, dueDate }
+            setAssignments(data);
+            setLoading(false);
+            return;
+        }
+
         const fetchData = async () => {
             try {
                 setLoading(true);
@@ -69,7 +77,7 @@ export const AssignmentsList = () => {
             }
         };
         fetchData();
-    }, []);
+    }, [data]);
 
     const formatDate = (dateString) => {
         if (!dateString) return "N/A";

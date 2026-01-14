@@ -6,54 +6,71 @@ import { Badge } from "@/components/ui/badge";
 import FeesCard from "@/components/dashboard/FeesCard";
 import ActiveUsersChart from "@/components/dashboard/ActiveUsersChart";
 import NotificationPopup from "@/components/dashboard/NotificationPopup";
-import { Users, GraduationCap, UserCircle, Megaphone, Clock, Users as UsersIcon, ArrowRight } from "lucide-react";
+import { Users, GraduationCap, UserCircle, Megaphone, Clock, Users as UsersIcon, ArrowRight, Loader2 } from "lucide-react";
+import api from "@/lib/axios";
 
 const Dashboard = () => {
   const [stats, setStats] = useState([
-    { label: "Total Students", value: 245, icon: GraduationCap, color: "text-primary" },
-    { label: "Total Teachers", value: 32, icon: Users, color: "text-secondary" },
-    { label: "Total Parents", value: 198, icon: UserCircle, color: "text-accent" },
+    { label: "Total Students", value: 0, icon: GraduationCap, color: "text-primary" },
+    { label: "Total Teachers", value: 0, icon: Users, color: "text-secondary" },
+    { label: "Total Parents", value: 0, icon: UserCircle, color: "text-accent" },
   ]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [recentAnnouncements, setRecentAnnouncements] = useState([]);
 
   useEffect(() => {
-    // TODO: Replace with axios call
-    // Example: const fetchDashboardStats = async () => { ... }
-    
-    // Mock recent announcements data (same as Announcements page)
-    setRecentAnnouncements([
-      {
-        id: 1,
-        title: "School Holiday Notification",
-        description: "School will remain closed on Friday, 26th January due to Republic Day...",
-        recipients: ["All"],
-        timestamp: "2024-01-20 10:30 AM",
-      },
-      {
-        id: 2,
-        title: "Parent-Teacher Meeting",
-        description: "Parent-Teacher meeting is scheduled for next Saturday...",
-        recipients: ["Parents"],
-        timestamp: "2024-01-19 02:15 PM",
-      },
-      {
-        id: 3,
-        title: "Exam Schedule Released",
-        description: "The final examination schedule for all classes has been released...",
-        recipients: ["Students", "Parents"],
-        timestamp: "2024-01-18 09:00 AM",
-      },
-    ]);
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+        const [summaryRes, announcementsRes] = await Promise.all([
+          api.get('/admin/dashboard/summary'),
+          api.get('/admin/dashboard/announcements')
+        ]);
+
+        if (summaryRes.data.success) {
+          const { totalStudents, totalTeachers, totalParents } = summaryRes.data.data;
+          setStats([
+            { label: "Total Students", value: totalStudents, icon: GraduationCap, color: "text-primary" },
+            { label: "Total Teachers", value: totalTeachers, icon: Users, color: "text-secondary" },
+            { label: "Total Parents", value: totalParents, icon: UserCircle, color: "text-accent" },
+          ]);
+        }
+
+        if (announcementsRes.data.success) {
+          setRecentAnnouncements(announcementsRes.data.data.map(ann => ({
+            id: ann._id,
+            title: ann.title,
+            description: ann.description || ann.message || "No description",
+            recipients: ann.recipients,
+            timestamp: new Date(ann.createdAt).toLocaleString(['en-US'], {
+              year: 'numeric', month: 'short', day: 'numeric',
+              hour: '2-digit', minute: '2-digit'
+            }),
+          })));
+        }
+
+      } catch (error) {
+        console.error("Failed to fetch dashboard data", error);
+        setError("Failed to load dashboard data");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
   }, []);
 
   const getRecipientBadgeColor = (recipient) => {
     switch (recipient) {
-      case "All": return "bg-primary/10 text-primary";
-      case "Students": return "bg-blue-500/10 text-blue-600";
-      case "Teachers": return "bg-green-500/10 text-green-600";
-      case "Parents": return "bg-purple-500/10 text-purple-600";
+      case "All":
+      case "ALL": return "bg-primary/10 text-primary";
+      case "Students":
+      case "STUDENTS": return "bg-blue-500/10 text-blue-600";
+      case "Teachers":
+      case "TEACHERS": return "bg-green-500/10 text-green-600";
+      case "Parents":
+      case "PARENTS": return "bg-purple-500/10 text-purple-600";
       default: return "bg-muted text-muted-foreground";
     }
   };
@@ -61,7 +78,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-4 md:space-y-6">
       <NotificationPopup />
-      
+
       {/* Header - Responsive */}
       <div className="mb-4 md:mb-6">
         <h2 className="text-xl sm:text-2xl font-semibold mb-1 sm:mb-2 text-foreground">Dashboard Overview</h2>

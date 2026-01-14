@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar";
 import { LayoutDashboard, UserCog, Settings, LogOut, BookOpen, Calendar, ClipboardCheck, FileText, Trophy, CreditCard, ClipboardList } from "lucide-react";
 import { PiBooksFill } from 'react-icons/pi';
@@ -17,6 +17,8 @@ import { NoDataSection } from "@/components/ui/no-data-section";
 import avatarImage from "@/assets/images/avatar-simmmple.png";
 import { useDarkMode } from "@/contexts/DarkModeContext";
 import { useSearchParams } from "react-router-dom";
+import { getStudentHomeOverview } from "@/lib/api";
+import { HomeAttendanceCard } from "@/components/ui/home-attendance-card";
 
 export function SidebarDemo() {
   const links = [
@@ -186,6 +188,21 @@ const Dashboard = ({ onProfileClick }) => {
   const { darkMode } = useDarkMode();
   const [searchParams] = useSearchParams();
   const studentId = searchParams.get('studentId') || 'STU001';
+  const [homeData, setHomeData] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await getStudentHomeOverview();
+        if (response.success) {
+          setHomeData(response.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch home overview", error);
+      }
+    };
+    fetchData();
+  }, []);
 
   return (
     <div className="flex flex-1 min-w-0 h-full p-2 sm:p-3 md:p-4 lg:p-2 xl:p-4 2xl:p-6">
@@ -215,7 +232,7 @@ const Dashboard = ({ onProfileClick }) => {
                 <PromoBanner />
               </div>
               <div className="md:col-span-1 min-h-[250px] md:min-h-[280px] lg:min-h-[300px]">
-                <NoDataSection title="Attendance" />
+                {homeData ? <HomeAttendanceCard attendance={homeData.attendance} /> : <NoDataSection title="Attendance" />}
               </div>
             </div>
 
@@ -225,14 +242,14 @@ const Dashboard = ({ onProfileClick }) => {
                 <UpcomingWebinarCard />
               </div>
               <div className="xl:col-span-2 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
-                <NoDataSection title="Results / Grade Book" />
+                <GradeBook data={homeData?.latestResult} />
               </div>
             </div>
 
             {/* Bottom Section: Assignments & Announcements */}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 md:gap-5 lg:gap-6 w-full">
               <div className="xl:col-span-2 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
-                <NoDataSection title="Assignments" />
+                <AssignmentsList data={homeData?.pendingAssignments} />
               </div>
               <div className="xl:col-span-1 min-h-[300px] md:min-h-[350px] lg:min-h-[400px]">
                 <AnnouncementsSection />

@@ -39,6 +39,9 @@ export const login = async (req, res) => {
         req.session.userId = user._id;
         req.session.role = user.role;
 
+        // 4. Update lastLoginAt (fire and forget)
+        User.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).exec();
+
         res.status(200).json({
             success: true,
             role: user.role,

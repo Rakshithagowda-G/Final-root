@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, X, FileText, Edit, Trash, Loader2, Download, Search, Users } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import api from '../../../../lib/api';
 import { toast } from 'sonner';
 
 const AssignmentsPage = () => {
+  const location = useLocation();
   const [view, setView] = useState("upload");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState(null);
@@ -284,6 +286,20 @@ const AssignmentsPage = () => {
       setIsSubmitting(false);
     }
   };
+
+  // Handle URL deep linking
+  useEffect(() => {
+    const match = location.pathname.match(/\/assignments\/([^\/]+)\/submissions/);
+    if (match && uploadedAssignments.length > 0) {
+      const assignmentId = match[1];
+      const assignment = uploadedAssignments.find(a => a._id === assignmentId);
+      if (assignment) {
+        setSelectedAssignment(assignment);
+        setView("view");
+        fetchSubmissions(assignmentId);
+      }
+    }
+  }, [location, uploadedAssignments]);
 
   return (
     <div className="space-y-6">

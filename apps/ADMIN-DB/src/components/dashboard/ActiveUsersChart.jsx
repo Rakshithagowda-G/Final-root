@@ -2,59 +2,39 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { Button } from "@/components/ui/button";
+import api from "@/lib/axios";
 
 const ActiveUsersChart = () => {
-  const [filterType, setFilterType] = useState("role");
   const [selectedRole, setSelectedRole] = useState(null);
   const [roleData, setRoleData] = useState([]);
-  const [ageData, setAgeData] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // TODO: Replace with axios call
-    // Example:
-    // const fetchUsersData = async () => {
-    //   try {
-    //     setLoading(true);
-    //     const response = await axios.get('/api/users/statistics');
-    //     setRoleData(response.data.roles);
-    //     setAgeData(response.data.ages);
-    //   } catch (err) {
-    //     setError(err.message);
-    //   } finally {
-    //     setLoading(false);
-    //   }
-    // };
-    // fetchUsersData();
+    const fetchActiveUsers = async () => {
+      try {
+        setLoading(true);
+        const res = await api.get('/admin/dashboard/active-users');
+        if (res.data.success) {
+          const { students, teachers } = res.data.data;
+          setRoleData([
+            { name: "Students", value: students, color: "#1E3A8A" },
+            { name: "Teachers", value: teachers, color: "#3B82F6" },
+          ]);
+        }
+      } catch (err) {
+        console.error("Failed to fetch active users", err);
+        setError("Failed to load chart data");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    // Mock data for now
-    setRoleData([
-      { name: "Students", value: 10, color: "#1E3A8A" },
-      { name: "Teachers", value: 5, color: "#3B82F6" },
-      { name: "Parents", value: 2, color: "#60A5FA" },
-    ]);
-
-    setAgeData({
-      Students: [
-        { name: "5-10 years", value: 3, color: "#1E3A8A" },
-        { name: "10-15 years", value: 5, color: "#3B82F6" },
-        { name: "15-20 years", value: 2, color: "#60A5FA" },
-      ],
-      Teachers: [
-        { name: "20-30 years", value: 2, color: "#1E3A8A" },
-        { name: "30-40 years", value: 2, color: "#3B82F6" },
-        { name: "40-50 years", value: 1, color: "#60A5FA" },
-      ],
-      Parents: [
-        { name: "30-40 years", value: 1, color: "#1E3A8A" },
-        { name: "40-50 years", value: 1, color: "#3B82F6" },
-      ],
-    });
+    fetchActiveUsers();
   }, []);
 
-  const currentData = selectedRole && filterType === "age" 
-    ? ageData[selectedRole]
+  const currentData = selectedRole
+    ? roleData.filter(d => d.name === selectedRole)
     : roleData;
 
   return (
@@ -63,7 +43,7 @@ const ActiveUsersChart = () => {
         <div>
           <h3 className="text-lg font-semibold text-foreground">Active Users Today</h3>
           <p className="text-sm text-muted-foreground mt-1">
-            {selectedRole && filterType === "age" ? `${selectedRole} by Age` : "By Role"}
+            {selectedRole ? `Active ${selectedRole}` : "By Role"}
           </p>
         </div>
       </div>
@@ -86,10 +66,7 @@ const ActiveUsersChart = () => {
             <Button
               variant={!selectedRole ? "default" : "outline"}
               size="sm"
-              onClick={() => {
-                setFilterType("role");
-                setSelectedRole(null);
-              }}
+              onClick={() => setSelectedRole(null)}
             >
               By Role
             </Button>
@@ -98,10 +75,7 @@ const ActiveUsersChart = () => {
                 key={role.name}
                 variant={selectedRole === role.name ? "default" : "outline"}
                 size="sm"
-                onClick={() => {
-                  setFilterType("age");
-                  setSelectedRole(role.name);
-                }}
+                onClick={() => setSelectedRole(role.name)}
               >
                 {role.name}
               </Button>
@@ -132,7 +106,7 @@ const ActiveUsersChart = () => {
           <div className="grid grid-cols-3 gap-4 mt-6">
             {currentData.map((item) => (
               <div key={item.name} className="text-center">
-                <div 
+                <div
                   className="w-4 h-4 rounded-full mx-auto mb-2"
                   style={{ backgroundColor: item.color }}
                 />

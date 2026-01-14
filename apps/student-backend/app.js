@@ -17,9 +17,11 @@ import studentSubjectRoutes from './routes/student.subject.routes.js';
 import studentTimetableRoutes from './routes/student.timetable.routes.js';
 import studentExamRoutes from './routes/student.exam.routes.js';
 import libraryRoutes from './routes/library.routes.js';
+import adminDashboardRoutes from './routes/admin.dashboard.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import adminAttendanceRoutes from './routes/admin.attendance.routes.js';
 import authRoutes from './routes/auth.routes.js';
+import teacherHomeRoutes from './routes/teacher.home.routes.js';
 import teacherRoutes from './routes/teacher.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
 
@@ -123,8 +125,10 @@ app.use('/api/student/subjects', studentSubjectRoutes);
 app.use('/api/student/timetable', studentTimetableRoutes);
 app.use('/api/student/exams', studentExamRoutes);
 app.use('/api/student/library', libraryRoutes);
+app.use('/api/teacher/home', teacherHomeRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/admin/attendance', adminAttendanceRoutes);
+app.use('/api/admin/dashboard', adminDashboardRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Global Error Handler

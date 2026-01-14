@@ -147,3 +147,6 @@ export const getLatestStudentResult = () =>
 
 export const getAllStudentResults = () =>
     fetch(`${API_BASE_URL}/results`, { credentials: 'include' }).then(handleResponse);
+
+export const getStudentHomeOverview = () =>
+    fetch(`${API_BASE_URL}/home/overview`, { credentials: 'include' }).then(handleResponse);

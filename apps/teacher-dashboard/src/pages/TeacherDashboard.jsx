@@ -14,9 +14,26 @@ import ProfilePage from './teacher/components/sections/ProfilePage';
 import Meetings from './teacher/components/sections/Meetings';
 
 
+import { useLocation } from 'react-router-dom';
+
 export default function TeacherDashboard() {
   const [currentPage, setCurrentPage] = useState("Home");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    const path = location.pathname;
+    if (path.includes('/assignments')) setCurrentPage("Assignments");
+    else if (path.includes('/exams')) setCurrentPage("Exams");
+    else if (path.includes('/classes')) setCurrentPage("Classes");
+    else if (path.includes('/announcements')) setCurrentPage("Announcements");
+    else if (path.includes('/notes')) setCurrentPage("Notes");
+    else if (path.includes('/timetable')) setCurrentPage("Lesson planner");
+    else if (path.includes('/profile')) setCurrentPage("Profile");
+    else if (path.includes('/report-card')) setCurrentPage("Report Card");
+    else if (path.includes('/meetings')) setCurrentPage("Meeting");
+    else setCurrentPage("Home");
+  }, [location]);
 
   useEffect(() => {
     document.title = `Teacher Dashboard - ${currentPage}`;
