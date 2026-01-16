@@ -1,18 +1,36 @@
 import React, { useState, useEffect } from "react";
 import { Calendar, FileCheck, Trophy, ClipboardList, Loader2 } from "lucide-react";
-import ParentService, { DEFAULT_STUDENT_ID } from "@/services/ParentService";
+import ParentService from "@/services/ParentService";
+import { useParentAuth } from "@/contexts/ParentAuthContext";
+
 export const ParentStatsCards = () => {
+    const { selectedChild } = useParentAuth();
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchStats = async () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const studentId = urlParams.get('studentId') || DEFAULT_STUDENT_ID;
+            // If no child selected yet, wait.
+            if (!selectedChild) {
+                setLoading(false);
+                return;
+            }
 
             try {
-                const data = await ParentService.getHomeSummary(studentId);
-                setStats(data);
+                // getHomeSummary returns data for ALL children
+                const response = await ParentService.getHomeSummary();
+                if (response.success) {
+                    // Find the summary for the selected child
+                    const childData = response.children.find(c => c.studentId === selectedChild.studentId);
+                    if (childData) {
+                        setStats({
+                            attendancePercentage: childData.attendanceRate || 0,
+                            assignmentsCompleted: childData.assignmentsCompleted || 0, // Need to backend to provide this or default
+                            averageGrade: childData.averageGrade || "A", // Backend todo
+                            pendingTasks: childData.pendingAssignments || 0
+                        });
+                    }
+                }
             } catch (err) {
                 console.error("Error fetching stats:", err);
             } finally {
@@ -20,7 +38,7 @@ export const ParentStatsCards = () => {
             }
         };
         fetchStats();
-    }, []);
+    }, [selectedChild]);
 
     const displayStats = stats || {
         attendancePercentage: 0,

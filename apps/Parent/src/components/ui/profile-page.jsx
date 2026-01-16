@@ -48,15 +48,20 @@ export function ProfilePage() {
 
     // Default safe values if profile is null (though API handles it)
     const displayProfile = profile || {
-        name: "N/A",
-        parentName: "N/A",
-        dob: "N/A",
-        phoneNumber: "N/A",
-        course: "N/A",
-        avatarUrl: null
+        fullName: "N/A",
+        email: "N/A",
+        address: "N/A",
+        phone: "N/A",
+        children: [],
+        profileImage: null
     };
 
-    const avatarSrc = displayProfile.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayProfile.name || "Student")}&background=171E57&color=fff`;
+    const avatarSrc = displayProfile.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayProfile.fullName || "Parent")}&background=171E57&color=fff`;
+
+    // Format children names
+    const childrenNames = displayProfile.children && displayProfile.children.length > 0
+        ? displayProfile.children.map(c => c.name).join(", ")
+        : "No linked students";
 
     return (
         <div className="flex flex-1 min-w-0 h-full p-2 sm:p-3 md:p-4 lg:p-6 bg-[#f8fafc] dark:bg-[#0a1128]">
@@ -96,31 +101,31 @@ export function ProfilePage() {
                                             <div>
                                                 <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Name</label>
                                                 <div className="text-sm font-medium text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-600 truncate">
-                                                    {displayProfile.name}
+                                                    {displayProfile.fullName}
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Parent Name</label>
+                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Email</label>
                                                 <div className="text-sm font-medium text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-600 truncate">
-                                                    {displayProfile.parentName}
+                                                    {displayProfile.email}
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">D.O.B</label>
+                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Address</label>
                                                 <div className="text-sm font-medium text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-600">
-                                                    {displayProfile.dob || "N/A"}
+                                                    {displayProfile.address}
                                                 </div>
                                             </div>
                                             <div>
                                                 <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Ph No</label>
                                                 <div className="text-sm font-medium text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-600">
-                                                    {displayProfile.phoneNumber}
+                                                    {displayProfile.phone}
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Courses</label>
+                                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1 block">Linked Students</label>
                                                 <div className="text-sm font-medium text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-600 truncate">
-                                                    {displayProfile.course}
+                                                    {childrenNames}
                                                 </div>
                                             </div>
                                         </div>

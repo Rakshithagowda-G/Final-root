@@ -11,8 +11,10 @@ function AnnouncementsPage() {
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
-        const data = await ParentService.getAnnouncements();
-        setAnnouncements(data);
+        const response = await ParentService.getAnnouncements();
+        if (response.success) {
+          setAnnouncements(response.announcements);
+        }
       } catch (err) {
         console.error("Error fetching announcements:", err);
       } finally {

@@ -2,17 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { PageWithSidebar } from '../components/layouts/PageWithSidebar';
 import { DashboardNavbar } from '../components/ui/dashboard-navbar';
 import { useDarkMode } from '../contexts/DarkModeContext';
-import { ClipboardList, Clock, Download, Upload, Loader2, AlertCircle, CheckCircle, FileText, Calendar, Timer } from 'lucide-react';
+import { FileText, Clock, Calendar, CheckCircle, AlertCircle, PlayCircle, Download, Upload, XCircle, Loader2, ChevronRight } from 'lucide-react';
 import { getStudentExams, submitExamAnswer } from '../lib/api';
 
 const ExamPage = () => {
     const { darkMode } = useDarkMode();
     const [exams, setExams] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [submittingId, setSubmittingId] = useState(null);
     const [currentTime, setCurrentTime] = useState(new Date());
+    const [submittingId, setSubmittingId] = useState(null);
     const fileInputRef = useRef(null);
     const [selectedExamId, setSelectedExamId] = useState(null);
+
+    // Modal state for "Start Exam"
+    const [activeExam, setActiveExam] = useState(null);
 
     useEffect(() => {
         fetchExams();
@@ -38,12 +41,11 @@ const ExamPage = () => {
 
         try {
             setSubmittingId(selectedExamId);
-
             const formData = new FormData();
             formData.append('file', file);
             formData.append('uploadType', 'exam_submission');
 
-            const uploadResponse = await fetch('http://localhost:3002/api/upload/exam-submission', {
+            const uploadResponse = await fetch('http://localhost:3002/api/student/upload/exam-submission', {
                 method: 'POST',
                 body: formData,
                 credentials: 'include'
@@ -55,6 +57,7 @@ const ExamPage = () => {
             await submitExamAnswer(selectedExamId, uploadData.data.fileUrl);
 
             alert('Answer sheet submitted successfully!');
+            setActiveExam(null); // Close modal
             fetchExams();
         } catch (err) {
             alert(err.message || 'Submission failed');
@@ -70,234 +73,267 @@ const ExamPage = () => {
         fileInputRef.current.click();
     };
 
-    const formatTimeRemaining = (endTime) => {
-        const total = Date.parse(endTime) - Date.parse(currentTime);
-        if (total <= 0) return "Time Ended";
-        const minutes = Math.floor((total / 1000 / 60) % 60);
-        const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
-        return `${hours}h ${minutes}m remaining`;
+    // --- Helper Logic ---
+
+    const getExamStatus = (exam) => {
+        const now = currentTime;
+        const start = new Date(exam.startTime);
+        const end = new Date(exam.endTime);
+
+        if (exam.submissionStatus === 'Result Published') return 'RESULT_AVAILABLE';
+        if (exam.submissionStatus === 'Submitted') return 'COMPLETED';
+        if (now >= start && now <= end) return 'LIVE';
+        if (now < start) return 'UPCOMING';
+        if (now > end && exam.submissionStatus === 'Pending') return 'ABSENT';
+
+        return 'COMPLETED'; // Fallback
     };
 
-    const formatDownloadTimer = (deadline) => {
-        const total = Date.parse(deadline) - Date.parse(currentTime);
-        if (total <= 0) return "Expired";
-        const seconds = Math.floor((total / 1000) % 60);
-        const minutes = Math.floor((total / 1000 / 60) % 60);
-        return `${minutes}m ${seconds}s`;
+    const getStatusBadge = (status) => {
+        const styles = {
+            'UPCOMING': 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-400',
+            'LIVE': 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400',
+            'COMPLETED': 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400',
+            'ABSENT': 'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400',
+            'RESULT_AVAILABLE': 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400'
+        };
+
+        const labels = {
+            'UPCOMING': 'UPCOMING',
+            'LIVE': 'LIVE NOW',
+            'COMPLETED': 'COMPLETED',
+            'ABSENT': 'ABSENT',
+            'RESULT_AVAILABLE': 'RESULT AVAILABLE'
+        };
+
+        return (
+            <span className={`px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase ${styles[status] || styles['UPCOMING']}`}>
+                {labels[status]}
+            </span>
+        );
+    };
+
+    // --- Renderers ---
+
+    const renderExamCard = (exam) => {
+        const status = getExamStatus(exam);
+        const isLive = status === 'LIVE';
+
+        // Primary Action Logic
+        const renderAction = () => {
+            if (status === 'LIVE') {
+                return (
+                    <button
+                        onClick={() => setActiveExam(exam)}
+                        className="px-6 py-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2"
+                    >
+                        <PlayCircle size={16} /> Start Exam
+                    </button>
+                );
+            }
+            if (status === 'RESULT_AVAILABLE') {
+                return (
+                    <a href={`/results/${exam._id}`} className="px-6 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center gap-2">
+                        View Result <ChevronRight size={16} />
+                    </a>
+                );
+            }
+            if (status === 'COMPLETED') {
+                return (
+                    <button disabled className="px-6 py-2 bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-600 rounded-lg text-sm font-semibold cursor-not-allowed flex items-center gap-2">
+                        <CheckCircle size={16} /> Submitted
+                    </button>
+                );
+            }
+            if (status === 'ABSENT') {
+                return (
+                    <button disabled className="px-6 py-2 bg-orange-50 text-orange-300 dark:bg-orange-900/10 dark:text-orange-800 rounded-lg text-sm font-semibold cursor-not-allowed flex items-center gap-2">
+                        <XCircle size={16} /> Absent
+                    </button>
+                );
+            }
+            return null; // Upcoming has no action
+        };
+
+        // Date formatting helpers
+        const startDate = new Date(exam.startTime);
+        const endDate = new Date(exam.endTime);
+
+        return (
+            <div key={exam._id} className={`flex flex-col md:flex-row items-start md:items-center gap-6 p-6 rounded-2xl border transition-all ${isLive
+                ? darkMode ? 'bg-slate-900 border-red-500/30 ring-1 ring-red-500/20' : 'bg-white border-red-100 ring-2 ring-red-50'
+                : darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'
+                }`}>
+                {/* Icon */}
+                <div className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-50 text-slate-500'
+                    }`}>
+                    <FileText size={28} strokeWidth={1.5} />
+                </div>
+
+                {/* Details */}
+                <div className="flex-1 min-w-0 w-full">
+                    <h3 className={`text-lg font-bold mb-1 truncate ${darkMode ? 'text-white' : 'text-slate-900'}`}>
+                        {exam.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-500">
+                        <span className="font-medium">{exam.subjectId?.name || 'General'}</span>
+                        <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                        <span>{exam.totalMarks} Marks</span>
+                        <span className="w-1 h-1 rounded-full bg-slate-300"></span>
+                        <span>{exam.teacherId?.name || 'Class Teacher'}</span>
+                    </div>
+                    <div className="flex items-center gap-6 mt-3 text-sm font-medium text-slate-400">
+                        <div className="flex items-center gap-2">
+                            <Calendar size={14} />
+                            {startDate.toLocaleDateString()}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Clock size={14} />
+                            {startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {endDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Status & Action */}
+                <div className="flex flex-row md:flex-col justify-between md:justify-center items-center md:items-end gap-4 shrink-0 w-full md:w-auto mt-4 md:mt-0 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
+                    {getStatusBadge(status)}
+                    {renderAction()}
+                </div>
+            </div>
+        );
+    };
+
+    const categorizedExams = {
+        upcoming: exams.filter(e => getExamStatus(e) === 'UPCOMING'),
+        ongoing: exams.filter(e => getExamStatus(e) === 'LIVE'),
+        completed: exams.filter(e => ['COMPLETED', 'RESULT_AVAILABLE', 'ABSENT'].includes(getExamStatus(e)))
     };
 
     return (
         <PageWithSidebar>
-            <div className={`flex flex-col h-full ${darkMode ? 'bg-slate-950' : 'bg-gray-50/50'}`}>
-                {/* Navbar */}
-                <div className={`${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-gray-100'} border-b px-6 py-4`}>
+            <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-slate-950 text-white' : 'bg-gray-50 text-slate-900'}`}>
+                <div className={`${darkMode ? 'bg-slate-900 border-b border-slate-800' : 'bg-white border-b border-gray-100'} px-6 py-4`}>
                     <DashboardNavbar />
                 </div>
 
-                <div className="flex-1 overflow-y-auto">
-                    <div className="max-w-[1600px] mx-auto p-6 lg:p-10 space-y-10">
-                        {/* Header Section */}
-                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div className="flex-1 overflow-y-auto p-4 md:p-8">
+                    <div className="max-w-7xl mx-auto space-y-8">
+                        {/* Header */}
+                        <div className="flex justify-between items-end">
                             <div>
-                                <h1 className={`text-4xl font-bold tracking-tight mb-2 ${darkMode ? 'text-white' : 'text-slate-900'}`}>
-                                    Examination Center
-                                </h1>
-                                <p className={`text-base font-medium ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                                    Access your question papers, respect deadlines, and track your results.
+                                <h1 className="text-3xl font-bold tracking-tight">Examinations</h1>
+                                <p className={`mt-2 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                                    View your upcoming, ongoing, and completed exams
                                 </p>
-                            </div>
-
-                            {/* Summary Stats (Optional Polish) */}
-                            <div className={`hidden md:flex items-center gap-6 px-6 py-3 rounded-2xl border ${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100 shadow-sm'}`}>
-                                <div className="text-center">
-                                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Scheduled</p>
-                                    <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-slate-900'}`}>{exams.length}</p>
-                                </div>
-                                <div className={`w-px h-8 ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}></div>
-                                <div className="text-center">
-                                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Completed</p>
-                                    <p className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-slate-900'}`}>{exams.filter(e => e.submissionStatus === 'Submitted' || e.submissionStatus === 'Result Published').length}</p>
-                                </div>
                             </div>
                         </div>
 
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            style={{ display: 'none' }}
-                            accept=".pdf"
-                            onChange={handleFileChange}
-                        />
-
                         {loading ? (
-                            <div className="flex flex-col items-center justify-center py-32 rounded-3xl border border-dashed border-slate-200">
-                                <Loader2 className="w-12 h-12 animate-spin text-indigo-500 mb-4" />
-                                <p className="text-slate-400 font-medium">Syncing examination schedule...</p>
-                            </div>
-                        ) : exams.length === 0 ? (
-                            <div className={`flex flex-col items-center justify-center py-32 rounded-3xl border-2 border-dashed ${darkMode ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-white'}`}>
-                                <ClipboardList className={`w-20 h-20 mb-6 ${darkMode ? 'text-slate-700' : 'text-slate-200'}`} />
-                                <h3 className={`text-xl font-bold mb-2 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>No Exams Scheduled</h3>
-                                <p className="text-slate-500">You're all caught up! Check back later for new schedules.</p>
+                            <div className="flex items-center justify-center py-20">
+                                <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-8">
-                                {exams.map((exam) => {
-                                    const isLive = currentTime >= new Date(exam.startTime) && currentTime <= new Date(exam.endTime);
-                                    const isUpcoming = currentTime < new Date(exam.startTime);
-                                    const isEnded = currentTime > new Date(exam.endTime);
-                                    const canDownload = exam.canDownload; // Use backend flag
-
-                                    return (
-                                        <div
-                                            key={exam._id}
-                                            className={`group relative overflow-hidden rounded-[2.5rem] p-8 border hover:shadow-2xl transition-all duration-500 ${darkMode
-                                                ? 'bg-slate-900 border-slate-800 hover:border-indigo-500/30'
-                                                : 'bg-white border-slate-100 hover:border-indigo-100 shadow-sm'
-                                                }`}
-                                        >
-                                            {/* decorative blob */}
-                                            <div className={`absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl opacity-50 -mr-32 -mt-32 transition-opacity duration-500 ${isLive ? 'bg-green-400/20' : isUpcoming ? 'bg-blue-400/10' : 'bg-slate-400/5'
-                                                } pointer-events-none`}></div>
-
-                                            {/* Header Row */}
-                                            <div className="relative flex justify-between items-start mb-8">
-                                                <div className="flex items-center gap-5">
-                                                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-inner ${darkMode ? 'bg-slate-800 text-indigo-400' : 'bg-indigo-50 text-indigo-600'
-                                                        }`}>
-                                                        <FileText size={32} />
-                                                    </div>
-                                                    <div>
-                                                        <h3 className={`text-2xl font-bold mb-1 line-clamp-1 ${darkMode ? 'text-white' : 'text-slate-900'}`}>{exam.title}</h3>
-                                                        <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
-                                                            <span>{exam.subjectId?.name}</span>
-                                                            <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                                                            <span>{exam.totalMarks} Marks</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2 ${exam.submissionStatus === 'Submitted' || exam.submissionStatus === 'Result Published' ? 'bg-emerald-100 text-emerald-700' :
-                                                    isLive ? 'bg-red-50 text-red-600 animate-pulse' :
-                                                        'bg-slate-100 text-slate-600'
-                                                    }`}>
-                                                    {isLive && <span className="w-2 h-2 rounded-full bg-red-500"></span>}
-                                                    {exam.submissionStatus === 'Pending' && isLive ? 'LIVE NOW' : exam.submissionStatus}
-                                                </div>
-                                            </div>
-
-                                            {/* Meta Details */}
-                                            <div className={`grid grid-cols-2 gap-4 mb-8 p-4 rounded-3xl border ${darkMode ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50/80 border-slate-100'
-                                                }`}>
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
-                                                        <Calendar size={12} /> Starts
-                                                    </div>
-                                                    <p className={`text-sm font-semibold ${darkMode ? 'text-slate-200' : 'text-slate-900'}`}>
-                                                        {new Date(exam.startTime).toLocaleDateString()} <span className="text-slate-400">at</span> {new Date(exam.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    </p>
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
-                                                        <Clock size={12} /> Ends
-                                                    </div>
-                                                    <p className={`text-sm font-semibold ${darkMode ? 'text-slate-200' : 'text-slate-900'}`}>
-                                                        {new Date(exam.endTime).toLocaleDateString()} <span className="text-slate-400">at</span> {new Date(exam.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {/* Ongoing Exam Timers */}
-                                            {isLive && exam.submissionStatus === 'Pending' && (
-                                                <div className="flex gap-4 mb-8">
-                                                    <div className="flex-1 p-3 bg-red-50 border border-red-100 rounded-2xl flex items-center justify-between group-hover:scale-[1.02] transition-transform">
-                                                        <div>
-                                                            <p className="text-[10px] font-bold text-red-500 uppercase tracking-wider mb-0.5">Time Left</p>
-                                                            <p className="text-lg font-black text-red-600 tabular-nums">{formatTimeRemaining(exam.endTime)}</p>
-                                                        </div>
-                                                        <Timer size={20} className="text-red-400" />
-                                                    </div>
-
-                                                    {canDownload && (
-                                                        <div className="flex-1 p-3 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-between group-hover:scale-[1.02] transition-transform">
-                                                            <div>
-                                                                <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wider mb-0.5">Download Ends</p>
-                                                                <p className="text-lg font-black text-amber-700 tabular-nums">{formatDownloadTimer(exam.downloadDeadline)}</p>
-                                                            </div>
-                                                            <Download size={20} className="text-amber-500" />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {/* Action Bar */}
-                                            <div className="flex flex-col sm:flex-row gap-4 relative z-10">
-                                                {/* Download Button */}
-                                                {canDownload ? (
-                                                    <a
-                                                        href={exam.questionPaperUrl}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="flex-1 py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-bold transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-slate-900/10 hover:-translate-y-1"
-                                                    >
-                                                        <Download size={18} />
-                                                        Question Paper
-                                                    </a>
-                                                ) : (
-                                                    <button disabled className={`flex-1 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 cursor-not-allowed opacity-70 ${darkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-400'
-                                                        }`}>
-                                                        <Download size={18} />
-                                                        {isUpcoming ? 'Opens Shortly' : 'Closed'}
-                                                    </button>
-                                                )}
-
-                                                {/* Upload Button */}
-                                                {exam.canUpload && exam.submissionStatus === 'Pending' ? (
-                                                    <button
-                                                        onClick={() => triggerUpload(exam._id)}
-                                                        disabled={submittingId === exam._id}
-                                                        className="flex-1 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 hover:-translate-y-1"
-                                                    >
-                                                        {submittingId === exam._id ? <Loader2 className="animate-spin" /> : <Upload size={18} />}
-                                                        Upload Answer
-                                                    </button>
-                                                ) : exam.submissionStatus === 'Submitted' || exam.submissionStatus === 'Result Published' ? (
-                                                    <div className="flex-1 py-4 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-2xl font-bold flex items-center justify-center gap-2">
-                                                        <CheckCircle size={20} />
-                                                        Submitted
-                                                    </div>
-                                                ) : (
-                                                    <button disabled className={`flex-1 py-4 rounded-2xl font-bold flex items-center justify-center gap-2 cursor-not-allowed opacity-70 ${darkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-400'
-                                                        }`}>
-                                                        <AlertCircle size={18} />
-                                                        {isUpcoming ? 'Wait for Start' : 'Submission Closed'}
-                                                    </button>
-                                                )}
-                                            </div>
-
-                                            {/* Results Section */}
-                                            {exam.submissionStatus === 'Result Published' && (
-                                                <div className={`mt-6 p-5 rounded-2xl border-2 flex items-center justify-between ${darkMode ? 'bg-green-500/10 border-green-500/30' : 'bg-emerald-50 border-emerald-100'
-                                                    }`}>
-                                                    <div>
-                                                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 mb-1">Total Score</p>
-                                                        <p className="text-2xl font-black text-emerald-700">{exam.submission?.marksObtained} <span className="text-sm font-bold text-emerald-400">/ {exam.totalMarks}</span></p>
-                                                    </div>
-                                                    {exam.submission?.remarks && (
-                                                        <div className="text-right max-w-[60%]">
-                                                            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">Teacher's Remark</p>
-                                                            <p className="text-sm font-medium text-emerald-800 italic">"{exam.submission.remarks}"</p>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
+                            <>
+                                {/* Ongoing Section */}
+                                {categorizedExams.ongoing.length > 0 && (
+                                    <section className="space-y-4">
+                                        <div className="flex items-center gap-2 text-red-500 font-bold uppercase tracking-wider text-xs">
+                                            <span className="relative flex h-2 w-2">
+                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                                            </span>
+                                            Happening Now
                                         </div>
-                                    );
-                                })}
-                            </div>
+                                        <div className="space-y-4">
+                                            {categorizedExams.ongoing.map(renderExamCard)}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {/* Upcoming Section */}
+                                <section className="space-y-4">
+                                    <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">Upcoming Exams</h2>
+                                    {categorizedExams.upcoming.length > 0 ? (
+                                        <div className="space-y-4">
+                                            {categorizedExams.upcoming.map(renderExamCard)}
+                                        </div>
+                                    ) : (
+                                        <div className={`p-8 rounded-2xl border border-dashed text-center ${darkMode ? 'border-slate-800 text-slate-500' : 'border-slate-200 text-slate-400'}`}>
+                                            No upcoming exams scheduled.
+                                        </div>
+                                    )}
+                                </section>
+
+                                {/* Completed Section */}
+                                <section className="space-y-4">
+                                    <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">Past Exams</h2>
+                                    {categorizedExams.completed.length > 0 ? (
+                                        <div className="space-y-4">
+                                            {categorizedExams.completed.map(renderExamCard)}
+                                        </div>
+                                    ) : (
+                                        <div className={`p-8 rounded-2xl border border-dashed text-center ${darkMode ? 'border-slate-800 text-slate-500' : 'border-slate-200 text-slate-400'}`}>
+                                            No past exams found.
+                                        </div>
+                                    )}
+                                </section>
+                            </>
                         )}
                     </div>
                 </div>
+
+                {/* Simple Exam Action Modal */}
+                {activeExam && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                        <div className={`w-full max-w-md rounded-2xl shadow-2xl p-6 ${darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}`}>
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="text-xl font-bold">Start Examination</h3>
+                                <button onClick={() => setActiveExam(null)} className="text-slate-400 hover:text-slate-500">
+                                    <XCircle size={24} />
+                                </button>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div className={`p-4 rounded-xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-100'}`}>
+                                    <p className="text-sm text-slate-500 mb-1">Subject</p>
+                                    <p className="font-bold">{activeExam.title}</p>
+                                </div>
+
+                                <div className="space-y-2 pt-4">
+                                    <a
+                                        href={activeExam.questionPaperUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="w-full py-3 bg-slate-900 text-white dark:bg-white dark:text-slate-900 rounded-xl font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                                    >
+                                        <Download size={18} /> Download Question Paper
+                                    </a>
+
+                                    <div className="relative">
+                                        <input
+                                            type="file"
+                                            ref={fileInputRef}
+                                            className="hidden"
+                                            accept=".pdf"
+                                            onChange={handleFileChange}
+                                        />
+                                        <button
+                                            onClick={() => triggerUpload(activeExam._id)}
+                                            disabled={submittingId === activeExam._id}
+                                            className="w-full py-3 border border-slate-200 dark:border-slate-700 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                                        >
+                                            {submittingId === activeExam._id ? <Loader2 className="animate-spin" /> : <Upload size={18} />}
+                                            Upload Answer Sheet
+                                        </button>
+                                    </div>
+                                </div>
+                                <p className="text-xs text-center text-slate-400 mt-4">
+                                    Please upload your answer sheet as a PDF file before the deadline.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </PageWithSidebar>
     );

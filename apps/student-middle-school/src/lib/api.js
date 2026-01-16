@@ -11,6 +11,9 @@ const handleResponse = async (response) => {
     return response.json();
 };
 
+export const logout = () =>
+    fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).then(handleResponse);
+
 export const getWelcomeData = (studentId = DEFAULT_STUDENT_ID) =>
     fetch(`${API_BASE_URL}/home/welcome?studentId=${studentId}`, { credentials: 'include' }).then(handleResponse);
 

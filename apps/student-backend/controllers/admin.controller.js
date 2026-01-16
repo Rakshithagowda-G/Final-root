@@ -971,3 +971,47 @@ export const getTeachersByClassAndSubject = async (req, res) => {
         });
     }
 };
+
+/**
+ * 20. getParents
+ * Return all parents with children details
+ */
+export const getParents = async (req, res) => {
+    try {
+        const parents = await Parent.find()
+            .populate('userId', 'email isActive')
+            .populate({
+                path: 'studentIds',
+                select: 'name studentId classId',
+                populate: { path: 'classId', select: 'name' }
+            });
+
+        const mappedData = parents.map(parent => ({
+            id: parent._id,
+            parentId: parent._id, // Mapping for frontend consistency
+            name: parent.name,
+            email: parent.userId?.email || "N/A",
+            phone: parent.phone,
+            children: (parent.studentIds || []).map(child => ({
+                studentId: child.studentId,
+                name: child.name,
+                class: child.classId?.name || "N/A"
+            })),
+            isProfileComplete: !!parent.phone,
+            address: parent.address || "Not Provided",
+            dateJoine: parent.createdAt
+        }));
+
+        res.status(200).json({
+            success: true,
+            totalParents: mappedData.length,
+            parents: mappedData
+        });
+    } catch (error) {
+        console.error("Error in getParents:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
+        });
+    }
+};

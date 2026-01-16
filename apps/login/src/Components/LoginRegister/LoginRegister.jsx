@@ -369,8 +369,20 @@ const LoginRegister = () => {
 
     setLoading(true);
     try {
+      // Determine API endpoint based on role
+      let loginUrl = "http://localhost:3002/api/auth/login"; // default/fallback
+      if (selectedRole === "Student") {
+        loginUrl = "http://localhost:3002/api/student/auth/login";
+      } else if (selectedRole === "Teacher") {
+        loginUrl = "http://localhost:3002/api/teacher/auth/login";
+      } else if (selectedRole === "Admin") {
+        loginUrl = "http://localhost:3002/api/admin/auth/login";
+      } else if (selectedRole === "Parent") {
+        loginUrl = "http://localhost:3002/api/parent/auth/login";
+      }
+
       // Real API Call to student-backend
-      const response = await fetch("http://localhost:3002/api/auth/login", {
+      const response = await fetch(loginUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"

@@ -87,4 +87,3 @@ ResultProfileCard.propTypes = {
 };
 
 export default ResultProfileCard;
-

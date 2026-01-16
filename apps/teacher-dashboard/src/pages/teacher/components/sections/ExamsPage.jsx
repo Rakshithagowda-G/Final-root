@@ -131,14 +131,10 @@ const ExamsPage = () => {
       formData.append('uploadType', 'exam');
 
       // 1. Upload file
-      const uploadRes = await fetch('http://localhost:3002/api/upload/exam', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-      const uploadData = await uploadRes.json();
+      const uploadRes = await api.post('/teacher/upload/exam', formData);
+      const uploadData = uploadRes.data;
 
-      if (!uploadRes.ok) throw new Error(uploadData.message || 'Upload failed');
+      if (!uploadData.success) throw new Error(uploadData.message || 'Upload failed');
 
       // 2. Update exam with URL
       const res = await api.post(`/teacher/exams/${examToUpload._id}/upload-paper`, {

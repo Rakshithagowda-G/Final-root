@@ -1,45 +1,39 @@
+import { useState } from "react";
 import Card from "@mui/material/Card";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import { PieChart } from '@mui/x-charts/PieChart';
-import { Info } from "lucide-react";
+import { PieChart } from "@mui/x-charts/PieChart";
 
-const colorPalette = ["#6366f1", "#3b82f6", "#8b5cf6", "#4338ca", "#06b6d4", "#ec4899", "#f59e0b"];
+const FALLBACK_COLORS = ["#6366f1", "#3b82f6", "#8b5cf6", "#4338ca", "#06b6d4", "#ec4899", "#f59e0b"];
 
-export default function RoundedPieChart({ marks = [] }) {
+export default function RoundedPieChart({ subjects = [] }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
-  const isSmallScreen = useMediaQuery('(max-width:640px)');
-  const chartHeight = isSmallScreen ? 260 : 300;
+  const isTablet = useMediaQuery("(min-width:1024px) and (max-width:1366px)");
+  const isMobile = useMediaQuery("(max-width:768px)");
 
-  const safeMarks = Array.isArray(marks) ? marks : [];
-  const total = safeMarks.reduce((sum, s) => sum + (s.marks || 0), 0);
-
-  // Transform data for MUI X Charts
-  const pieData = safeMarks.map((item, index) => ({
-    id: index,
-    value: item.marks || 0,
-    label: item.subject || "Unknown",
-    color: colorPalette[index % colorPalette.length]
+  const chartData = subjects.map((s, i) => ({
+    id: i,
+    label: s.subject || s.subjectName || "Subject",
+    value: s.marks || s.result || 0,
+    color: FALLBACK_COLORS[i % FALLBACK_COLORS.length]
   }));
+
+  const total = chartData.reduce((sum, s) => sum + s.value, 0);
 
   return (
     <Card
       sx={{
         borderRadius: 4,
         p: 2,
-        minHeight: { xs: "auto", lg: "360px", xl: "420px" },
-        height: { xs: "auto", lg: "360px", xl: "420px" },
-        overflow: 'hidden',
-
+        minHeight: isTablet ? 360 : isMobile ? 400 : 420,
         background: isDark
           ? "linear-gradient(135deg,#141727 0%,#3a416f 100%)"
           : "#fff",
-
         display: "flex",
         flexDirection: "column",
         gap: 1
@@ -71,7 +65,7 @@ export default function RoundedPieChart({ marks = [] }) {
         >
           <TrendingUpIcon sx={{ fontSize: 14, color: "#22c55e" }} />
           <Typography fontSize={12} fontWeight={600} color="#22c55e">
-            5.2%
+            Academic Performance
           </Typography>
         </Box>
       </Box>
@@ -81,46 +75,45 @@ export default function RoundedPieChart({ marks = [] }) {
         textAlign="center"
         color={isDark ? "rgba(255,255,255,.7)" : "rgba(28,32,75,.7)"}
       >
-        Academic Performance
+        Distribution of marks across subjects
       </Typography>
 
-      {/* MUI X Charts PieChart - Auto responsive */}
-      <div className="w-full flex-1 min-h-0 relative">
-        {safeMarks.length === 0 ? (
-          <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" height="100%" color="gray">
-            <Info size={32} />
-            <Typography variant="body2" sx={{ mt: 1, fontStyle: 'italic' }}>No marks data available</Typography>
-          </Box>
-        ) : (
+      {/* FIXED HEIGHT BOX */}
+      <Box
+        sx={{
+          width: "100%",
+          height: isTablet ? 250 : isMobile ? 280 : 300,
+          minHeight: isTablet ? 250 : isMobile ? 280 : 300,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center"
+        }}
+      >
+        {chartData.length > 0 ? (
           <PieChart
             series={[
               {
-                data: pieData,
-                innerRadius: 70,
-                outerRadius: 100,
-                paddingAngle: 4,
-                cornerRadius: 0,
-                cx: '50%',
-                cy: '50%'
-              }
-            ]}
-            height={chartHeight}
-            margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
-            sx={{
-              '& .MuiPieArc-root': {
-                stroke: 'none'
+                data: chartData,
+                innerRadius: isMobile ? 50 : isTablet ? 60 : 70,
+                outerRadius: isMobile ? 80 : isTablet ? 90 : 100,
+                paddingAngle: 2,
+                cornerRadius: 4,
+                cx: "50%",
+                cy: "50%",
               },
-              '& text': {
-                fill: isDark ? '#fff' : '#1c204b',
-                fontSize: '12px',
-                fontWeight: 500
-              }
-            }}
+            ]}
+            colors={chartData.map(d => d.color)}
+            height={isTablet ? 250 : isMobile ? 280 : 300}
+            margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
             slotProps={{
-              legend: { hidden: true }
+              legend: { hidden: true },
+            }}
+            sx={{
+              "& .MuiChartsLegend-root": {
+                display: "none",
+              },
             }}
           >
-            {/* Center label for total */}
             <text
               x="50%"
               y="45%"
@@ -148,8 +141,12 @@ export default function RoundedPieChart({ marks = [] }) {
               Total Marks
             </text>
           </PieChart>
+        ) : (
+          <Typography sx={{ color: isDark ? "rgba(255,255,255,0.5)" : "#94A3B8" }}>
+            No data available
+          </Typography>
         )}
-      </div>
+      </Box>
 
       {/* LEGEND */}
       <Box
@@ -158,13 +155,13 @@ export default function RoundedPieChart({ marks = [] }) {
           display: "grid",
           gridTemplateColumns: "repeat(2,1fr)",
           gap: 0.5,
-          maxHeight: "80px",
-          overflowY: "auto"
+          maxHeight: 100,
+          overflowY: 'auto'
         }}
       >
-        {pieData.map((c) => (
+        {chartData.map((c) => (
           <Box
-            key={c.label}
+            key={c.id}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -178,7 +175,8 @@ export default function RoundedPieChart({ marks = [] }) {
                 width: 10,
                 height: 10,
                 borderRadius: "50%",
-                background: c.color
+                background: c.color,
+                flexShrink: 0
               }}
             />
             {c.label}

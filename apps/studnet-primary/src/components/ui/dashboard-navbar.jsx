@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Loader2, User } from 'lucide-react';
+import { Search, Loader2, User, LogOut } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 import { useTheme } from '../../context/ThemeContext';
-import { getWelcomeData, getStudentProfile } from '../../lib/api';
+import { getWelcomeData, getStudentProfile, logout as apiLogout } from '../../lib/api';
 
 export const DashboardNavbar = ({ onProfileClick }) => {
   const { mode } = useTheme();
@@ -43,6 +43,17 @@ export const DashboardNavbar = ({ onProfileClick }) => {
     } else {
       const targetQuery = studentId ? `?studentId=${studentId}` : '';
       navigate(`/profile${targetQuery}`);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      if (window.confirm("Are you sure you want to logout?")) {
+        await apiLogout();
+        window.location.href = "http://localhost:3000";
+      }
+    } catch (error) {
+      console.error("Logout failed:", error);
     }
   };
 
@@ -126,6 +137,21 @@ export const DashboardNavbar = ({ onProfileClick }) => {
           ) : (
             <User className={isDark ? 'text-[#9CA3AF]' : 'text-gray-400'} size={24} />
           )}
+        </button>
+
+        {/* Logout Button */}
+        <button
+          onClick={handleLogout}
+          className={`
+            w-10 h-10 rounded-full flex items-center justify-center transition-all flex-shrink-0
+            ${isDark
+              ? 'bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20'
+              : 'bg-red-50 hover:bg-red-100 text-red-600 border border-red-100'
+            }
+          `}
+          title="Logout"
+        >
+          <LogOut size={20} />
         </button>
       </div>
     </div>

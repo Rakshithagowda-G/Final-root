@@ -225,7 +225,7 @@ All pages have been fully integrated with backend APIs and are production-ready:
 
 **Base URL:** `http://localhost:3002/api/student`
 
-**Authentication:** Query parameter-based (`?studentId=STU002`)
+**Authentication:** Session-based (Express Session + JWT) - Secure HttpOnly Cookies
 
 **API Categories:**
 1. **Home APIs** - Welcome data, dashboard summaries
@@ -250,9 +250,9 @@ MongoDB Database
 ### **Key Implementation Details**
 
 1. **StudentId Resolution:**
-   - Read from URL query params: `?studentId=STU002`
-   - Fallback to default: `STU002` (Middle School)
-   - Prevents cross-student data leakage
+   - **Securely derived from Session/JWT Token** (req.user)
+   - *Removed* reliance on URL query params for identification
+   - Enforces strict data access control based on logged-in user
 
 2. **State Management:**
    - React hooks (`useState`, `useEffect`)
@@ -307,6 +307,40 @@ MongoDB Database
 - ✅ Navbar shows correct student name
 - ✅ All charts and tables render properly
 - ✅ Responsive design maintained
+
+## ✅ Parent Dashboard - Integration Status
+
+### **Completed Pages**
+
+#### 1. **Profile Page** ✅
+- **Status:** Fully Integrated
+- **APIs Used:** `GET /api/parent/profile`
+- **Features:**
+  - View personal details (Name, Email, Phone, Address)
+  - View linked children info
+  - Secure data fetching using session auth
+
+## ✅ Teacher Dashboard - Integration Status
+
+### **Features Implemented**
+
+#### 1. **Assignment Review System** ✅
+- **Status:** Fully Integrated
+- **Features:**
+  - Teachers can now **Approve** or **Decline** student submissions
+  - Status updates reflect immediately on Student Dashboard
+
+#### 2. **Announcements Module** ✅
+- **Status:** Fully Integrated
+- **Features:**
+  - Create and manage Class-specific announcements
+  - Distinction between "Class" and "School" level announcements
+
+## ✅ Student Dashboard - Recent Enhancements
+
+- **Announcements:** Improved filtering logic to show relevant Admin & Teacher announcements.
+- **Events Page:** Standardized card design, added "Click for Details" modals.
+- **Home Page:** Added "Home Attendance Card" and API unification.
 
 ## 📝 Development Notes
 

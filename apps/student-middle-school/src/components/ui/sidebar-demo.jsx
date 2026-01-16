@@ -15,12 +15,10 @@ import { ProfilePage } from "@/components/ui/profile-page";
 import avatarImage from "@/assets/images/avatar-simmmple.png";
 import { useSearchParams } from "react-router-dom";
 import {
-  getWelcomeData,
-  getHomeSummary,
-  getTopAssignments,
   getLatestAnnouncements,
   getGradeBook,
-  getAttendanceOverview
+  getAttendanceOverview,
+  logout as apiLogout
 } from "@/lib/api";
 
 export function SidebarDemo() {
@@ -150,11 +148,20 @@ export function SidebarDemo() {
   }, [studentId]);
 
   // Handle link clicks
-  const handleLinkClick = (label) => {
+  const handleLinkClick = async (label) => {
     if (label === "Profile") {
       setCurrentPage("profile");
     } else if (label === "Dashboard") {
       setCurrentPage("dashboard");
+    } else if (label === "Logout") {
+      try {
+        if (window.confirm("Are you sure you want to logout?")) {
+          await apiLogout();
+          window.location.href = "http://localhost:3000";
+        }
+      } catch (error) {
+        console.error("Logout failed:", error);
+      }
     }
   };
 

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Megaphone, Clock, Users } from "lucide-react";
 import { toast } from "sonner";
+import api from "../lib/axios";
 
 const Announcements = () => {
   const [announcements, setAnnouncements] = useState([]);
@@ -30,15 +31,13 @@ const Announcements = () => {
 
   const fetchAnnouncements = async () => {
     try {
-      const response = await fetch('http://localhost:3002/api/admin/announcements', {
-        headers: { 'Credentials': 'include' }, // Assumes session cookie is sent
-      });
-      const result = await response.json();
-      if (result.success) {
-        setAnnouncements(result.data);
+      const response = await api.get('/admin/announcements');
+      if (response.data.success) {
+        setAnnouncements(response.data.data);
       }
     } catch (error) {
       console.error("Error fetching announcements:", error);
+      toast.error("Failed to load announcements");
     }
   };
 
@@ -104,24 +103,15 @@ const Announcements = () => {
     if (targetRecipients.length === 0) targetRecipients = ["ALL"];
 
     try {
-      const response = await fetch('http://localhost:3002/api/admin/announcements', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Credentials': 'include'
-        },
-        body: JSON.stringify({
-          title: formData.title,
-          description: formData.description,
-          recipients: targetRecipients,
-          type: formData.type,
-          isPinned: formData.isPinned
-        }),
+      const response = await api.post('/admin/announcements', {
+        title: formData.title,
+        description: formData.description,
+        recipients: targetRecipients,
+        type: formData.type,
+        isPinned: formData.isPinned
       });
 
-      const result = await response.json();
-
-      if (result.success) {
+      if (response.data.success) {
         toast.success("Announcement published successfully!");
         fetchAnnouncements();
         // Reset form
@@ -132,12 +122,10 @@ const Announcements = () => {
           type: "General",
           isPinned: false
         });
-      } else {
-        toast.error(result.message || "Failed to publish announcement");
       }
     } catch (error) {
       console.error("Error publishing announcement:", error);
-      toast.error("An error occurred. Please try again.");
+      toast.error(error.response?.data?.message || "An error occurred. Please try again.");
     }
   };
 

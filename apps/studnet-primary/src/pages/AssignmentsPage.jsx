@@ -96,7 +96,7 @@ const AssignmentsPage = () => {
             formData.append('file', file);
             formData.append('uploadType', 'submission');
 
-            const uploadResponse = await fetch('http://localhost:3002/api/upload/submission', {
+            const uploadResponse = await fetch('http://localhost:3002/api/student/upload/submission', {
                 method: 'POST',
                 body: formData,
                 credentials: 'include'

@@ -3,6 +3,27 @@ import { motion } from 'framer-motion';
 
 export const HomeAttendanceCard = ({ attendance }) => {
     const { total = 0, present = 0, absent = 0 } = attendance || {};
+
+    // Check for empty state
+    if (!total || total === 0) {
+        return (
+            <div className="bg-[#111c44] text-white rounded-[20px] p-6 flex items-center justify-center text-center shadow-lg w-full h-full relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                <div className="z-10 flex flex-col items-center gap-2">
+                    <div className="bg-white/10 p-3 rounded-full">
+                        {/* Simple Icon placeholder using text or lucide if available, 
+                            but imports are limited to react/framer-motion currently. 
+                            I'll use a simple text or unicode. */}
+                        <span className="text-xl">📅</span>
+                    </div>
+                    <p className="text-sm font-medium text-gray-300">
+                        Attendance will be available once classes begin
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     const percentage = total > 0 ? (present / total) * 100 : 0;
 
     // Circular Progress SVG params

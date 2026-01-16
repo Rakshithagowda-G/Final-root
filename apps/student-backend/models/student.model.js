@@ -44,6 +44,11 @@ const studentSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Parent',
         },
+        admissionDate: {
+            type: Date,
+            default: Date.now,
+            required: true
+        },
     },
     {
         timestamps: true,

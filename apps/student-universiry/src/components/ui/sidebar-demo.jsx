@@ -17,7 +17,7 @@ import { NoDataSection } from "@/components/ui/no-data-section";
 import avatarImage from "@/assets/images/avatar-simmmple.png";
 import { useDarkMode } from "@/contexts/DarkModeContext";
 import { useSearchParams } from "react-router-dom";
-import { getStudentHomeOverview } from "@/lib/api";
+import { getStudentHomeOverview, logout as apiLogout } from "@/lib/api";
 import { HomeAttendanceCard } from "@/components/ui/home-attendance-card";
 
 export function SidebarDemo() {
@@ -104,11 +104,18 @@ export function SidebarDemo() {
   const [currentPage, setCurrentPage] = useState("dashboard");
 
   // Handle link clicks
-  const handleLinkClick = (label) => {
+  const handleLinkClick = async (label) => {
     if (label === "Profile") {
       setCurrentPage("profile");
     } else if (label === "Dashboard") {
       setCurrentPage("dashboard");
+    } else if (label === "Logout") {
+      try {
+        await apiLogout();
+        window.location.href = "http://localhost:3000";
+      } catch (error) {
+        console.error("Logout failed", error);
+      }
     }
   };
 

@@ -81,20 +81,30 @@ export const getSession = async (req, res) => {
     }
 };
 
-/**
- * POST /api/auth/logout
- */
 export const logout = (req, res) => {
     req.session.destroy((err) => {
         if (err) {
+            console.error("Logout Error:", err);
             return res.status(500).json({ success: false, message: "Could not log out." });
         }
-        res.clearCookie('connect.sid', {
+
+        // Clear all possible session cookies to ensure full logout
+        const cookieOptions = {
             path: '/',
             httpOnly: true,
             sameSite: 'lax',
-            secure: false
+            secure: false // Set to true if using HTTPS
+        };
+
+        res.clearCookie('student.sid', cookieOptions);
+        res.clearCookie('teacher.sid', cookieOptions);
+        res.clearCookie('admin.sid', cookieOptions);
+        res.clearCookie('parent.sid', cookieOptions);
+        res.clearCookie('connect.sid', cookieOptions);
+
+        res.status(200).json({
+            success: true,
+            message: "Logged out successfully"
         });
-        res.status(200).json({ success: true, message: "Logged out successfully" });
     });
 };

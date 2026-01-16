@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import NotesManagement from './admin/NotesManagement';
 import ExamManagement from './admin/ExamManagement';
+import { useAuth } from '../context/AuthContext';
 
-export default function AdminDashboard({ onNavigate }) {
+export default function AdminDashboard() {
   const [activeView, setActiveView] = useState('overview');
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    if (window.confirm("Are you sure you want to logout?")) {
+      await logout();
+      // AuthContext handles redirect via state change in App.jsx
+    }
+  };
 
   const renderContent = () => {
     switch (activeView) {
@@ -44,7 +53,7 @@ export default function AdminDashboard({ onNavigate }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <h1 className="text-2xl font-bold text-gray-800">Admin Dashboard</h1>
           <button
-            onClick={() => onNavigate('login')}
+            onClick={handleLogout}
             className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors font-medium border border-transparent focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
           >
             Logout

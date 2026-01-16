@@ -29,7 +29,8 @@ const fetchFilteredAnnouncements = async (req, limit = null) => {
             { createdByRole: "TEACHER" },
             { "issuedBy.role": "TEACHER", createdByRole: { $exists: false } }
         ],
-        classId: studentClassId
+        classId: studentClassId,
+        createdAt: { $gte: student.createdAt }
     };
 
     // 3. Admin Announcements Query
@@ -41,6 +42,7 @@ const fetchFilteredAnnouncements = async (req, limit = null) => {
             { "issuedBy.role": "ADMIN", createdByRole: { $exists: false } }
         ],
         recipients: { $in: ["ALL", "STUDENTS"] },
+        createdAt: { $gte: student.createdAt },
         $or: [
             { schoolType: null },
             { schoolType: { $in: [studentSchoolType, "ALL"] } },

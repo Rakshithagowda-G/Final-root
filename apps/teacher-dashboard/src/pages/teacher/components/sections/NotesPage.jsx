@@ -142,7 +142,7 @@ const NotesPage = () => {
       const uploadData = new FormData();
       uploadData.append('file', formData.file);
 
-      const uploadResponse = await api.post('/upload/note', uploadData, {
+      const uploadResponse = await api.post('/teacher/upload/note', uploadData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
 
@@ -211,8 +211,8 @@ const NotesPage = () => {
         <button
           onClick={() => setView("upload")}
           className={`py-2 px-5 font-medium rounded-3xl shadow-md transition-all duration-300 hover:scale-105 hover:shadow-xl ${view === "upload"
-              ? "bg-[#2F69FF] text-white"
-              : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+            ? "bg-[#2F69FF] text-white"
+            : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
             }`}
         >
           Upload New Note
@@ -220,8 +220,8 @@ const NotesPage = () => {
         <button
           onClick={() => setView("view")}
           className={`py-2 px-5 font-medium rounded-3xl shadow-md transition-all duration-300 hover:scale-105 hover:shadow-xl ${view === "view"
-              ? "bg-[#2F69FF] text-white"
-              : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+            ? "bg-[#2F69FF] text-white"
+            : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
             }`}
         >
           View Previously Added Notes

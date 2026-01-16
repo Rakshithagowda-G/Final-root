@@ -8,6 +8,9 @@ const handleResponse = async (response) => {
     return response.json();
 };
 
+export const logout = () =>
+    fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' }).then(handleResponse);
+
 export const getWelcomeData = () =>
     fetch(`${API_BASE_URL}/home/welcome`, { credentials: 'include' }).then(handleResponse);
 
@@ -138,6 +141,9 @@ export const submitExamAnswer = (examId, answerSheetUrl) =>
         body: JSON.stringify({ examId, answerSheetUrl }),
         credentials: 'include'
     }).then(handleResponse);
+
+export const getStudentMeetings = () =>
+    fetch(`${API_BASE_URL}/meetings`, { credentials: 'include' }).then(handleResponse);
 
 export const getExamResult = (examId) =>
     fetch(`${API_BASE_URL}/exams/${examId}/result`, { credentials: 'include' }).then(handleResponse);

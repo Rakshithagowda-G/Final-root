@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Card from "@mui/material/Card";
 import Accordion from "@mui/material/Accordion";
 import AccordionSummary from "@mui/material/AccordionSummary";
@@ -14,7 +14,6 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import DownloadIcon from "@mui/icons-material/Download";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import { Info } from "lucide-react";
 
 const getProgressColor = (marks, maxMarks) => {
   const percentage = (marks / maxMarks) * 100;
@@ -23,25 +22,27 @@ const getProgressColor = (marks, maxMarks) => {
   return "#f59e0b";
 };
 
-function CoursePerformance({ tests = [] }) {
+function CoursePerformance({ subjects = [] }) {
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === 'dark';
 
-  const safeTests = Array.isArray(tests) ? tests : [];
+  // Transform subjects data into test format
+  const testsData = subjects.length > 0 ? [{
+    id: "test1",
+    title: "Latest Test Results",
+    testData: subjects.map(subject => ({
+      subject: subject.subject || subject.subjectName || "Subject",
+      maxMarks: subject.maxMarks || 100,
+      minMarks: subject.minMarks || 35,
+      result: subject.marks || subject.result || 0,
+      status: (subject.marks || subject.result || 0) >= (subject.minMarks || 35) ? "Pass" : "Fail"
+    })),
+    rank: subjects[0]?.rank || "N/A"
+  }] : [];
 
-  // State for expanded accordions
-  const [expanded, setExpanded] = useState({});
-
-  // Update expanded state when tests arrive
-  useEffect(() => {
-    if (safeTests.length > 0) {
-      const initialExpanded = safeTests.reduce(
-        (acc, test) => ({ ...acc, [test.id]: true }),
-        {}
-      );
-      setExpanded(initialExpanded);
-    }
-  }, [safeTests]);
+  const [expanded, setExpanded] = useState(
+    testsData.reduce((acc, test) => ({ ...acc, [test.id]: true }), {})
+  );
 
   const downloadResult = async () => {
     const element = document.getElementById("coursePerformance");
@@ -69,10 +70,9 @@ function CoursePerformance({ tests = [] }) {
     }));
 
   const renderTestCard = (test) => {
-    const testItems = Array.isArray(test.testData) ? test.testData : [];
-    const totalMarks = testItems.reduce((sum, item) => sum + (item.maxMarks || 0), 0);
-    const marksObtained = testItems.reduce((sum, item) => sum + (item.result || 0), 0);
-    const percentage = totalMarks > 0 ? ((marksObtained / totalMarks) * 100).toFixed(2) : "0.00";
+    const totalMarks = test.testData.reduce((sum, item) => sum + item.maxMarks, 0);
+    const marksObtained = test.testData.reduce((sum, item) => sum + item.result, 0);
+    const percentage = ((marksObtained / totalMarks) * 100).toFixed(2);
 
     return (
       <Card
@@ -144,11 +144,11 @@ function CoursePerformance({ tests = [] }) {
             ))}
           </Box>
 
-          {testItems.map((item, index) => {
+          {test.testData.map((item, index) => {
             const progressPercentage = (item.result / item.maxMarks) * 100;
             return (
               <Box
-                key={index}
+                key={item.subject}
                 display="flex"
                 alignItems="center"
                 py={{ xs: 2, lg: 1.5, xl: 2 }}
@@ -158,7 +158,7 @@ function CoursePerformance({ tests = [] }) {
                     ? (index % 2 === 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.07)")
                     : (index % 2 === 0 ? "rgba(99, 102, 241, 0.02)" : "rgba(99, 102, 241, 0.05)"),
                   borderBottom:
-                    index < testItems.length - 1
+                    index < test.testData.length - 1
                       ? (isDarkMode ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(99, 102, 241, 0.1)")
                       : "none",
                   flexWrap: { xs: "nowrap", lg: "nowrap", xl: "nowrap" },
@@ -224,7 +224,7 @@ function CoursePerformance({ tests = [] }) {
               <Typography variant="caption" sx={{ color: isDarkMode ? "rgba(255,255,255,0.7)" : "rgba(28,32,75,0.7)", fontFamily: "Poppins, sans-serif" }}>
                 Rank
               </Typography>
-              <Typography sx={{ color: isDarkMode ? "#fff" : "#1c204b", fontWeight: 700, fontFamily: "Poppins, sans-serif" }}>{test.rank || "N/A"}</Typography>
+              <Typography sx={{ color: isDarkMode ? "#fff" : "#1c204b", fontWeight: 700, fontFamily: "Poppins, sans-serif" }}>{test.rank}</Typography>
             </Box>
             <Box>
               <Typography variant="caption" sx={{ color: isDarkMode ? "rgba(255,255,255,0.7)" : "rgba(28,32,75,0.7)", fontFamily: "Poppins, sans-serif" }}>
@@ -250,65 +250,74 @@ function CoursePerformance({ tests = [] }) {
     );
   };
 
-  if (safeTests.length === 0) {
-    return (
-      <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" p={5} sx={{ background: isDarkMode ? "rgba(255,255,255,0.05)" : "#fff", borderRadius: 4 }}>
-        <Info size={48} color="gray" />
-        <Typography variant="h6" sx={{ mt: 2, color: "gray", fontStyle: 'italic' }}>No test records available</Typography>
-      </Box>
-    );
-  }
-
   return (
     <Box id="coursePerformance" sx={{ fontFamily: "Poppins, sans-serif" }}>
-      {safeTests.map((test) => {
-        const testItems = Array.isArray(test.testData) ? test.testData : [];
-        const totalMarks = testItems.reduce((sum, item) => sum + (item.maxMarks || 0), 0);
-        const marksObtained = testItems.reduce((sum, item) => sum + (item.result || 0), 0);
+      {testsData.length > 0 ? (
+        testsData.map((test) => {
+          const totalMarks = test.testData.reduce((sum, item) => sum + item.maxMarks, 0);
+          const marksObtained = test.testData.reduce((sum, item) => sum + item.result, 0);
 
-        return (
-          <Accordion
-            key={test.id}
-            expanded={!!expanded[test.id]}
-            onChange={handleChange(test.id)}
-            sx={{
-              borderRadius: "24px",
-              background: "transparent",
-              mb: 3,
-              boxShadow: "none",
-              "&:before": { display: "none" },
-            }}
-          >
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon sx={{ color: isDarkMode ? "#fff" : "#1c204b" }} />}
+          return (
+            <Accordion
+              key={test.id}
+              expanded={expanded[test.id]}
+              onChange={handleChange(test.id)}
               sx={{
                 borderRadius: "24px",
-                background: isDarkMode
-                  ? "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)"
-                  : "#ffffff",
-                border: isDarkMode
-                  ? "1px solid rgba(255,255,255,0.15)"
-                  : "1px solid rgba(0,0,0,0.1)",
-                color: isDarkMode ? "#fff" : "#1c204b",
-                "& .MuiAccordionSummary-content": { alignItems: "center", gap: 2 },
-                fontFamily: "Poppins, sans-serif",
+                background: "transparent",
+                mb: 3,
+                boxShadow: "none",
+                "&:before": { display: "none" },
               }}
             >
-              <Box display="flex" alignItems="center" gap={2} flex={1}>
-                <CheckCircleIcon sx={{ color: isDarkMode ? "#fff" : "#1c204b" }} />
-                <Typography sx={{ fontWeight: 600, color: isDarkMode ? "#fff" : "#1c204b", fontFamily: "Poppins, sans-serif" }}>{test.title}</Typography>
-              </Box>
-              <Typography sx={{ fontWeight: 600, color: isDarkMode ? "#fff" : "#1c204b", fontFamily: "Poppins, sans-serif" }}>
-                {marksObtained} / {totalMarks}
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails sx={{ padding: 0, pt: 2 }}>{renderTestCard(test)}</AccordionDetails>
-          </Accordion>
-        );
-      })}
+              <AccordionSummary
+                expandIcon={<ExpandMoreIcon sx={{ color: isDarkMode ? "#fff" : "#1c204b" }} />}
+                sx={{
+                  borderRadius: "24px",
+                  background: isDarkMode
+                    ? "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)"
+                    : "#ffffff",
+                  border: isDarkMode
+                    ? "1px solid rgba(255,255,255,0.15)"
+                    : "1px solid rgba(0,0,0,0.1)",
+                  color: isDarkMode ? "#fff" : "#1c204b",
+                  "& .MuiAccordionSummary-content": { alignItems: "center", gap: 2 },
+                  fontFamily: "Poppins, sans-serif",
+                }}
+              >
+                <Box display="flex" alignItems="center" gap={2} flex={1}>
+                  <CheckCircleIcon sx={{ color: isDarkMode ? "#fff" : "#1c204b" }} />
+                  <Typography sx={{ fontWeight: 600, color: isDarkMode ? "#fff" : "#1c204b", fontFamily: "Poppins, sans-serif" }}>{test.title}</Typography>
+                </Box>
+                <Typography sx={{ fontWeight: 600, color: isDarkMode ? "#fff" : "#1c204b", fontFamily: "Poppins, sans-serif" }}>
+                  {marksObtained} / {totalMarks}
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ padding: 0, pt: 2 }}>{renderTestCard(test)}</AccordionDetails>
+            </Accordion>
+          );
+        })
+      ) : (
+        <Card
+          sx={{
+            borderRadius: "24px",
+            background: isDarkMode
+              ? "linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)"
+              : "#ffffff",
+            padding: "40px",
+            textAlign: "center",
+            border: isDarkMode
+              ? "1px solid rgba(255,255,255,0.15)"
+              : "1px solid rgba(0,0,0,0.1)",
+          }}
+        >
+          <Typography sx={{ color: isDarkMode ? "rgba(255,255,255,0.5)" : "#94A3B8", fontFamily: "Poppins, sans-serif" }}>
+            No result data available
+          </Typography>
+        </Card>
+      )}
     </Box>
   );
 }
 
 export default CoursePerformance;
-

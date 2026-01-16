@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useSidebar } from "@/contexts/SidebarContext";
 import { useProfile } from "@/contexts/ProfileContext";
-import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu, Calendar, FileEdit } from "lucide-react";
+import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu, Calendar, FileEdit, Shield } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const { isCollapsed, setIsCollapsed } = useSidebar();
   const { setProfileDialogOpen, profileData } = useProfile();
+  const { admin } = useAuth();
 
   // Mobile menu state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -67,6 +69,10 @@ const Sidebar = () => {
     { icon: Layers, label: "Create Class", path: "/admin/create-class" },
     { icon: FileEdit, label: "Schedule Exams", path: "/admin/exams" },
   ];
+
+  if (admin?.isSuperAdmin) {
+    menuItems.push({ icon: Shield, label: "Admin Management", path: "/admin/management" });
+  }
 
 
   const MenuItem = ({ item, isActive }) => {

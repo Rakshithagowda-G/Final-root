@@ -47,7 +47,8 @@ const ExamPage = () => {
             formData.append('file', file);
             formData.append('uploadType', 'exam_submission');
 
-            const uploadResponse = await fetch('http://localhost:3002/api/upload/exam-submission', {
+            // Use student scoped upload to ensure middleware attaches session
+            const uploadResponse = await fetch('http://localhost:3002/api/student/upload/exam-submission', {
                 method: 'POST',
                 body: formData,
                 credentials: 'include'

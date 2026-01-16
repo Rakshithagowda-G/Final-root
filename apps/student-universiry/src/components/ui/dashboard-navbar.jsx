@@ -1,14 +1,26 @@
 import React, { useState } from "react";
-import { Search, MessageCircle } from "lucide-react";
+import { Search, MessageCircle, LogOut } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { ChatBox } from "./chat-box";
 import { useDarkMode } from "../../contexts/DarkModeContext";
+import { logout as apiLogout } from "@/lib/api";
 
 export const DashboardNavbar = ({ onProfileClick }) => {
   const location = useLocation();
   const { darkMode } = useDarkMode();
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      if (window.confirm("Are you sure you want to logout?")) {
+        await apiLogout();
+        window.location.href = "http://localhost:3000";
+      }
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   let pageTitle = "Dashboard";
   if (location.pathname === "/courses") {
@@ -73,6 +85,22 @@ export const DashboardNavbar = ({ onProfileClick }) => {
             >
               <MessageCircle className="h-4 w-4 md:h-5 md:w-5 text-white" />
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-red-500 rounded-full border-2 border-[#F0F2F5]"></span>
+            </button>
+          </div>
+
+          {/* Logout icon */}
+          <div className="relative flex-shrink-0">
+            <button
+              onClick={handleLogout}
+              className={cn(
+                "relative w-9 h-9 md:w-10 md:h-10 rounded-full",
+                "flex items-center justify-center",
+                "transition-colors duration-200",
+                darkMode ? "bg-red-500/20 hover:bg-red-500/30 text-red-500" : "bg-red-50 md:bg-red-500/10 hover:bg-red-100 md:hover:bg-red-500/20 text-red-600"
+              )}
+              title="Logout"
+            >
+              <LogOut className="h-4 w-4 md:h-5 md:w-5" />
             </button>
           </div>
         </div>

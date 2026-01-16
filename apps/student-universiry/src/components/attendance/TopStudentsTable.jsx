@@ -43,7 +43,7 @@ export default function TopStudentsTable({ data = [] }) {
                   <div className="flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-text-muted" />
                     <span className="text-sm font-poppins font-medium text-text-primary dark:text-slate-200">
-                      {course.subjectName}
+                      {course.subject}
                     </span>
                   </div>
                 </td>

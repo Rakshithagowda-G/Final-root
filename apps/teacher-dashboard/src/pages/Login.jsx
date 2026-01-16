@@ -32,7 +32,8 @@ export default function Login() {
 
     try {
       setLoading(true)
-      const response = await api.post('/auth/login', { email, password })
+      const endpoint = role === 'admin' ? '/admin/auth/login' : '/teacher/auth/login'
+      const response = await api.post(endpoint, { email, password })
 
       if (response.data.success) {
         const userRole = response.data.role

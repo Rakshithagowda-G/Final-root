@@ -1,4 +1,8 @@
+/**
+ * Result dashboard GPA/grade card with hover animation.
+ */
 import styled from "@emotion/styled";
+import PropTypes from "prop-types";
 import { useTheme } from "@mui/material/styles";
 
 const StyledWrapper = styled.div`
@@ -108,7 +112,7 @@ const StyledWrapper = styled.div`
     background: ${props => props.isDarkMode ? 'linear-gradient(135deg, #0075ff, #4318ff)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)'};
     display: flex;
     align-items: center;
-    justify-content: center;
+    justifyContent: center;
   }
   
   .card .recent {
@@ -128,7 +132,7 @@ const StyledWrapper = styled.div`
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    font-family: "Poppins", sans-serif;
+    font-family: "Poppins, sans-serif;
   }
 
   .card-menu {
@@ -156,15 +160,37 @@ const StyledWrapper = styled.div`
   }
 `;
 
-function ActivityCard({ title, value, subtitle }) {
+const cardData = [
+  {
+    title: "Current GPA",
+    value: "3.85",
+    subtitle: "Overall cumulative GPA",
+  },
+  {
+    title: "Semester GPA",
+    value: "3.91",
+    subtitle: "Fall 2025 Semester",
+  },
+  {
+    title: "Overall Grade",
+    value: "A",
+    subtitle: "Based on final results",
+  },
+];
+
+function ActivityCard({ index = 0, value, label }) {
+  const data = cardData[index] || cardData[0];
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === 'dark';
+
+  const displayValue = value !== undefined ? value : data.value;
+  const displayTitle = label !== undefined ? label : data.title;
 
   return (
     <StyledWrapper isDarkMode={isDarkMode}>
       <div className="card work">
         <div className="img-section">
-          <svg style={{ maxWidth: '100%', maxHeight: '100%' }} xmlns="http://www.w3.org/2000/svg" height={77} width={76}>
+          <svg xmlns="http://www.w3.org/2000/svg" height={77} width={76}>
             <path
               fillRule="nonzero"
               fill="#3F9CBB"
@@ -174,20 +200,25 @@ function ActivityCard({ title, value, subtitle }) {
         </div>
         <div className="card-desc">
           <div className="card-header">
-            <div className="card-title">{title}</div>
+            <div className="card-title">{displayTitle}</div>
             <div className="card-menu">
               <div className="dot" />
               <div className="dot" />
               <div className="dot" />
             </div>
           </div>
-          <div className="card-time">{value}</div>
-          <p className="recent">{subtitle}</p>
+          <div className="card-time">{displayValue}</div>
+          <p className="recent">{data.subtitle}</p>
         </div>
       </div>
     </StyledWrapper>
   );
 }
 
-export default ActivityCard;
+ActivityCard.propTypes = {
+  index: PropTypes.number,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  label: PropTypes.string,
+};
 
+export default ActivityCard;

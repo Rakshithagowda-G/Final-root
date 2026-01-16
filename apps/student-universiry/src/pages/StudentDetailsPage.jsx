@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProfileHeader from '../components/attendance/ProfileHeader';
-import AttendanceRate from '../components/attendance/AttendanceRate';
+import AttendanceGoal from '../components/attendance/AttendanceGoal';
 import VerticalMetric from '../components/attendance/VerticalMetric';
 import TopStudentsTable from '../components/attendance/TopStudentsTable';
 import { CheckCircle, XCircle, Calendar, Loader2, AlertCircle } from 'lucide-react';
@@ -118,9 +118,8 @@ function StudentDetailsPage() {
               <div className="grid grid-cols-1 xl:grid-cols-12 @[media(min-width:1024px)_and_(max-width:1366px)]:grid-cols-1 gap-4 sm:gap-6">
                 {/* Left Column - Attendance Rate - Full width on mobile, 4 columns on xl */}
                 <div className="xl:col-span-4 @[media(min-width:1024px)_and_(max-width:1366px)]:col-span-1 space-y-4 sm:space-y-6">
-                  <AttendanceRate
-                    rate={headerData?.attendancePercentage}
-                    monthlyData={monthlyData?.monthly}
+                  <AttendanceGoal
+                    currentAttendance={headerData?.attendancePercentage || 0}
                   />
                 </div>
 

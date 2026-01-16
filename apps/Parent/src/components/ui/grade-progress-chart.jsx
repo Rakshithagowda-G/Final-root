@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { CheckCircle2, XCircle, FileText, Loader2, Info } from "lucide-react";
-import ParentService, { DEFAULT_STUDENT_ID } from "@/services/ParentService";
+import ParentService from "@/services/ParentService";
+import { useParentAuth } from "@/contexts/ParentAuthContext";
+
 export const GradeProgressChart = () => {
+    const { selectedChild } = useParentAuth();
     const [isDark, setIsDark] = useState(false);
     const [grades, setGrades] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -18,13 +21,38 @@ export const GradeProgressChart = () => {
         });
 
         const fetchGrades = async () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const studentId = urlParams.get('studentId') || DEFAULT_STUDENT_ID;
+            if (!selectedChild) {
+                setLoading(false);
+                return;
+            }
 
             try {
-                const data = await ParentService.getLatestResults(studentId);
-                if (data && data.subjects) {
-                    setGrades(Array.isArray(data.subjects) ? data.subjects : []);
+                // Similarly to attendance, check if getLatestResults was actually implemented or if we are using the 'results' endpoint
+                // The ParentService likely has getResults(studentId) or getLatestResults(studentId)
+                // In my summary I said I implemented getResults.
+                // Let's check ParentService.js usage in ResultPage.jsx
+                // ResultPage uses ParentService.getResults() (which accepts no args and returns ALL results for linked students)
+                // I need to filter them here for the selected child.
+
+                const response = await ParentService.getResults();
+                if (response.success && response.results) { // response.results is array of Result docs
+                    // Filter for selected child
+                    const childResults = response.results.filter(r => r.studentId === selectedChild.studentId);
+
+                    // The UI expects an array of subjects from a single exam/result record?
+                    // "data.subjects" suggests it expects a single Exam Result object with a subjects array.
+                    // If multiple results exist, we should probably pick the latest one.
+
+                    if (childResults.length > 0) {
+                        // Sort by date descending
+                        childResults.sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+
+                        const latestResult = childResults[0];
+                        // The Result model has 'subjects' array: [{ subjectName, marks, maxMarks }]
+                        setGrades(latestResult.subjects || []);
+                    } else {
+                        setGrades([]);
+                    }
                 }
             } catch (err) {
                 console.error("Error fetching grades:", err);
@@ -35,7 +63,7 @@ export const GradeProgressChart = () => {
 
         fetchGrades();
         return () => observer.disconnect();
-    }, []);
+    }, [selectedChild]);
 
     const getStatusColor = (score, max) => {
         const p = max > 0 ? (score / max) * 100 : 0;

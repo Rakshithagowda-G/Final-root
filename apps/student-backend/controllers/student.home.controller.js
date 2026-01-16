@@ -32,7 +32,10 @@ export const getAttendanceStats = async (req, res) => {
         const student = await getAuthenticatedStudent(req);
         if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
 
-        const attendanceRecords = await Attendance.find({ studentId: student._id });
+        const attendanceRecords = await Attendance.find({
+            studentId: student._id,
+            attendanceDate: { $gte: student.createdAt }
+        });
         const total = attendanceRecords.length;
         const present = attendanceRecords.filter(a => a.status === 'PRESENT').length;
         const absent = attendanceRecords.filter(a => a.status === 'ABSENT').length;
@@ -50,7 +53,7 @@ export const getPendingAssignments = async (req, res) => {
 
         const today = new Date();
         const pendingAssignments = await Assignment.aggregate([
-            { $match: { classId: student.classId } },
+            { $match: { classId: student.classId, createdAt: { $gte: student.createdAt } } },
             {
                 $lookup: {
                     from: 'assignment_submissions',
@@ -107,7 +110,8 @@ export const getLatestResult = async (req, res) => {
 
         const latestExam = await Exam.findOne({
             classId: student.classId,
-            status: 'Results Published'
+            status: 'Results Published',
+            startTime: { $gte: student.createdAt }
         }).sort({ startTime: -1, unitTestOrder: -1 });
 
         let result = null;
@@ -116,7 +120,8 @@ export const getLatestResult = async (req, res) => {
             const groupExams = await Exam.find({
                 classId: student.classId,
                 unitTestName: testGroupName,
-                status: 'Results Published'
+                status: 'Results Published',
+                startTime: { $gte: student.createdAt }
             });
 
             const totalMarksPossible = groupExams.reduce((sum, e) => sum + (e.totalMarks || 0), 0);
@@ -152,7 +157,10 @@ export const getStudentHomeOverview = async (req, res) => {
         if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
 
         // 1. Attendance
-        const attendanceRecords = await Attendance.find({ studentId: student._id });
+        const attendanceRecords = await Attendance.find({
+            studentId: student._id,
+            attendanceDate: { $gte: student.createdAt }
+        });
         const attendanceStats = {
             total: attendanceRecords.length,
             present: attendanceRecords.filter(a => a.status === 'PRESENT').length,
@@ -162,7 +170,7 @@ export const getStudentHomeOverview = async (req, res) => {
         // 2. Pending Assignments
         const today = new Date();
         const pendingAssignments = await Assignment.aggregate([
-            { $match: { classId: student.classId } },
+            { $match: { classId: student.classId, createdAt: { $gte: student.createdAt } } },
             {
                 $lookup: {
                     from: 'assignment_submissions',
@@ -204,10 +212,13 @@ export const getStudentHomeOverview = async (req, res) => {
             isOverdue: new Date(a.dueDate) < today
         }));
 
-        // 3. Latest Result
+        // 3. Latest Result (Delegated to util or fetched here)
+        // Ensure resultHelper logic is used or filtered here.
+        // Replicating filter here for safety as logic is embedded:
         const latestExam = await Exam.findOne({
             classId: student.classId,
-            status: 'Results Published'
+            status: 'Results Published',
+            startTime: { $gte: student.createdAt }
         }).sort({ startTime: -1, unitTestOrder: -1 });
 
         let latestResult = null;
@@ -216,7 +227,8 @@ export const getStudentHomeOverview = async (req, res) => {
             const groupExams = await Exam.find({
                 classId: student.classId,
                 unitTestName: testGroupName,
-                status: 'Results Published'
+                status: 'Results Published',
+                startTime: { $gte: student.createdAt }
             }).populate('subjectId', 'name');
 
             const subjects = await Promise.all(groupExams.map(async (exam) => {
@@ -283,12 +295,17 @@ export const getHomeSummary = async (req, res) => {
 
         const [attendanceStats, assignmentsCompleted, totalAssignments, latestResult] = await Promise.all([
             Attendance.aggregate([
-                { $match: { studentId: student._id } },
+                {
+                    $match: {
+                        studentId: student._id,
+                        attendanceDate: { $gte: student.createdAt }
+                    }
+                },
                 { $group: { _id: null, attended: { $sum: { $cond: [{ $eq: ["$status", "PRESENT"] }, 1, 0] } }, total: { $sum: 1 } } }
             ]),
             Submission.countDocuments({ studentId: student._id, status: { $in: ["Submitted", "Approved", "Graded", "Reviewed"] } }),
-            Assignment.countDocuments({ classId: student.classId }),
-            ResultSnapshot.findOne({ studentId: student.studentId }).sort({ createdAt: -1 })
+            Assignment.countDocuments({ classId: student.classId, createdAt: { $gte: student.createdAt } }),
+            ResultSnapshot.findOne({ studentId: student.studentId, createdAt: { $gte: student.createdAt } }).sort({ createdAt: -1 })
         ]);
 
         const stats = attendanceStats[0] || { attended: 0, total: 0 };
@@ -312,11 +329,17 @@ export const getAttendanceOverview = async (req, res) => {
         if (!student) return res.status(200).json({});
         const snapshot = await AttendanceSnapshot.findOne({ studentId: student.studentId }).sort({ year: -1, month: -1 });
         if (!snapshot) return res.status(200).json({});
+
+        const filteredDays = snapshot.days ? snapshot.days.filter(d => new Date(d.date) >= student.createdAt) : [];
+        const total = filteredDays.length;
+        const present = filteredDays.filter(d => d.status === 'Present').length;
+        const percentage = total > 0 ? (present / total) * 100 : 0;
+
         res.status(200).json({
             month: snapshot.month,
             year: snapshot.year,
-            attendancePercentage: snapshot.attendancePercentage,
-            days: snapshot.days.map(day => ({ date: day.date, status: day.status }))
+            attendancePercentage: Math.round(percentage * 10) / 10,
+            days: filteredDays
         });
     } catch (error) {
         res.status(200).json({});
@@ -332,7 +355,7 @@ export const getTopAssignments = async (req, res) => {
         // Original code was buggy or I misread.
         // Assignment model has classId.
         // I will fix it to use classId.
-        const classAssignments = await Assignment.find({ classId: student.classId }).sort({ dueDate: 1 }).limit(5);
+        const classAssignments = await Assignment.find({ classId: student.classId, createdAt: { $gte: student.createdAt } }).sort({ dueDate: 1 }).limit(5);
         res.status(200).json(classAssignments.map(a => ({
             assignmentId: a.assignmentId,
             subject: a.subjectId, // populate?
@@ -359,6 +382,7 @@ export const getLatestAnnouncements = async (req, res) => {
                 { "issuedBy.role": "ADMIN", createdByRole: { $exists: false } }
             ],
             recipients: { $in: ["ALL", "STUDENTS"] },
+            createdAt: { $gte: student.createdAt },
             $or: [
                 { schoolType: null },
                 { schoolType: { $in: [studentSchoolType, "ALL"] } },
@@ -370,7 +394,8 @@ export const getLatestAnnouncements = async (req, res) => {
                 { createdByRole: "TEACHER" },
                 { "issuedBy.role": "TEACHER", createdByRole: { $exists: false } }
             ],
-            classId: studentClassId
+            classId: studentClassId,
+            createdAt: { $gte: student.createdAt }
         };
         const [adminAnnouncements, teacherAnnouncements] = await Promise.all([
             Announcement.find(adminQuery).populate('subjectId', 'name').sort({ isPinned: -1, createdAt: -1 }).limit(3).lean(),
@@ -400,7 +425,7 @@ export const getGradeBook = async (req, res) => {
     try {
         const student = await getAuthenticatedStudent(req);
         if (!student) return res.status(200).json({});
-        const snapshot = await ResultSnapshot.findOne({ studentId: student.studentId }).sort({ createdAt: -1 });
+        const snapshot = await ResultSnapshot.findOne({ studentId: student.studentId, createdAt: { $gte: student.createdAt } }).sort({ createdAt: -1 });
         if (!snapshot) return res.status(200).json({});
         res.status(200).json({
             testName: snapshot.testName,
@@ -416,7 +441,7 @@ export const getPerformance = async (req, res) => {
     try {
         const student = await getAuthenticatedStudent(req);
         if (!student) return res.status(200).json({ subjects: [] });
-        const snapshot = await ResultSnapshot.findOne({ studentId: student.studentId }).sort({ createdAt: -1 });
+        const snapshot = await ResultSnapshot.findOne({ studentId: student.studentId, createdAt: { $gte: student.createdAt } }).sort({ createdAt: -1 });
         if (!snapshot || !snapshot.subjects) return res.status(200).json({ subjects: [] });
         const subjectsData = snapshot.subjects.map(item => ({ subject: item.subjectName, percentage: Math.round((item.marks / item.maxMarks) * 100 * 10) / 10 }));
         res.status(200).json({ subjects: subjectsData });

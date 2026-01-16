@@ -7,7 +7,7 @@ import { ProfilePage } from "@/components/ui/profile-page";
 import { ParentStatsCards } from "@/components/ui/parent-stats-cards";
 import { ParentDashboardBanner } from "@/components/ui/parent-dashboard-banner";
 import { SupportBanner } from "@/components/ui/support-banner";
-import { MonthlyAttendanceCalendar } from "@/components/ui/monthly-attendance-calendar";
+import { UpcomingWebinar } from "@/components/ui/upcoming-webinar";
 import { GradeProgressChart } from "@/components/ui/grade-progress-chart";
 import { AssignmentsTable } from "@/components/ui/assignments-table";
 import { ParentAnnouncements } from "@/components/ui/parent-announcements";
@@ -157,7 +157,7 @@ const Dashboard = ({ onProfileClick }) => {
 
             {/* Row 3: Calendar and Chart (Side-by-side on lg) */}
             <div className="w-full">
-              <MonthlyAttendanceCalendar />
+              <UpcomingWebinar />
             </div>
             <div className="w-full">
               <GradeProgressChart />
@@ -192,7 +192,7 @@ const Dashboard = ({ onProfileClick }) => {
             {/* Row 3: Calendar (left) and Chart (right) */}
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
               <div className="w-full lg:col-span-2">
-                <MonthlyAttendanceCalendar />
+                <UpcomingWebinar />
               </div>
               <div className="w-full lg:col-span-3">
                 <GradeProgressChart />

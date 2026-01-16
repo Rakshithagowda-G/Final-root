@@ -2,6 +2,7 @@ import { Bell, Search, ChevronDown, User, LogOut, Clock, Users, Upload, Image, M
 import { useLocation, Link } from "react-router-dom";
 import { useState, useCallback, useEffect } from "react";
 import { useProfile } from "@/contexts/ProfileContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,8 +29,9 @@ import { Badge } from "@/components/ui/badge";
 const Topbar = () => {
   const location = useLocation();
   const { profileDialogOpen, setProfileDialogOpen, profileData, setProfileData } = useProfile();
+  const { logout } = useAuth();
   const segments = location.pathname.split("/").filter(Boolean);
-  
+
   const labelMap = {
     dashboard: "Dashboard",
     requests: "Requests",
@@ -44,15 +46,15 @@ const Topbar = () => {
     "add-student": "Add Student",
   };
 
-  const breadcrumbs = segments.length 
+  const breadcrumbs = segments.length
     ? segments.map((segment, index) => {
-        const path = segments.slice(0, index + 1).join("/");
-        const key = segment.toLowerCase();
-        const label = labelMap[key] || segment
-          .replace(/-/g, " ")
-          .replace(/\b\w/g, (char) => char.toUpperCase());
-        return { path, label, isLast: index === segments.length - 1 };
-      })
+      const path = segments.slice(0, index + 1).join("/");
+      const key = segment.toLowerCase();
+      const label = labelMap[key] || segment
+        .replace(/-/g, " ")
+        .replace(/\b\w/g, (char) => char.toUpperCase());
+      return { path, label, isLast: index === segments.length - 1 };
+    })
     : [{ label: "Dashboard", path: "", isLast: true }];
 
   // States
@@ -124,6 +126,17 @@ const Topbar = () => {
     }
   }, []);
 
+  const handleLogout = async () => {
+    if (window.confirm("Are you sure you want to logout?")) {
+      try {
+        await logout();
+        window.location.href = "http://localhost:3000";
+      } catch (error) {
+        console.error("Logout failed:", error);
+      }
+    }
+  };
+
   const handleProfileUpdate = () => {
     setProfileData(tempProfileData);
     setProfileImagePreview(tempProfileData.profilePicture);
@@ -169,7 +182,7 @@ const Topbar = () => {
             <h1 className="md:hidden text-lg font-semibold text-foreground truncate">
               {breadcrumbs[breadcrumbs.length - 1].label}
             </h1>
-            
+
             {/* Desktop Breadcrumbs */}
             <nav aria-label="Breadcrumb" className="hidden md:block text-sm text-muted-foreground">
               <ol className="flex items-center gap-2 flex-wrap">
@@ -208,9 +221,9 @@ const Topbar = () => {
             </div>
 
             {/* Mobile Search Button */}
-            <Button 
-              variant="ghost" 
-              size="icon" 
+            <Button
+              variant="ghost"
+              size="icon"
               className="sm:hidden h-9 w-9 rounded-lg hover:bg-muted"
               onClick={() => setSearchOpen(!searchOpen)}
             >
@@ -234,15 +247,14 @@ const Topbar = () => {
                     You have {notifications.filter(n => n.unread).length} unread notifications
                   </p>
                 </div>
-                
+
                 <div className="max-h-96 overflow-y-auto">
                   {notifications.slice(0, 3).map((notification) => (
                     <div key={notification.id} className="p-3 md:p-4 hover:bg-muted cursor-pointer border-b">
                       <div className="flex gap-3">
-                        <div 
-                          className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${
-                            notification.unread ? 'bg-primary' : 'bg-muted-foreground/30'
-                          }`}
+                        <div
+                          className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${notification.unread ? 'bg-primary' : 'bg-muted-foreground/30'
+                            }`}
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-foreground font-medium line-clamp-1">{notification.title}</p>
@@ -253,10 +265,10 @@ const Topbar = () => {
                     </div>
                   ))}
                 </div>
-                
+
                 <div className="p-2 md:p-3 border-t text-center">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     size="sm"
                     className="w-full h-9 md:h-10 text-sm font-medium hover:bg-primary/5"
                     onClick={() => setNotificationsDialogOpen(true)}
@@ -271,9 +283,9 @@ const Topbar = () => {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 h-9 px-2 md:px-3 rounded-lg hover:bg-muted">
-                  <div 
+                  <div
                     className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center font-semibold text-xs bg-gradient-to-r from-primary to-secondary text-primary-foreground flex-shrink-0"
-                    style={{ 
+                    style={{
                       backgroundImage: profileData.profilePicture ? `url(${profileData.profilePicture})` : 'none',
                       backgroundSize: 'cover',
                       backgroundPosition: 'center'
@@ -291,7 +303,7 @@ const Topbar = () => {
                   <p className="text-xs text-muted-foreground truncate">{profileData.email}</p>
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   onClick={() => setProfileDialogOpen(true)}
                   className="cursor-pointer"
                 >
@@ -299,7 +311,10 @@ const Topbar = () => {
                   Profile
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive cursor-pointer">
+                <DropdownMenuItem
+                  className="text-destructive cursor-pointer"
+                  onClick={handleLogout}
+                >
                   <LogOut className="w-4 h-4 mr-2" />
                   Logout
                 </DropdownMenuItem>
@@ -335,23 +350,21 @@ const Topbar = () => {
               {notifications.filter(n => n.unread).length} unread, {notifications.length} total
             </p>
           </DialogHeader>
-          
+
           <div className="flex-1 overflow-y-auto py-2 md:py-4 space-y-2 md:space-y-3">
             {notifications.map((notification) => (
-              <div 
+              <div
                 key={notification.id}
-                className={`p-3 md:p-4 rounded-lg md:rounded-xl border transition-all hover:shadow-md cursor-pointer ${
-                  notification.unread 
-                    ? 'bg-primary/5 border-primary/20 hover:bg-primary/10' 
+                className={`p-3 md:p-4 rounded-lg md:rounded-xl border transition-all hover:shadow-md cursor-pointer ${notification.unread
+                    ? 'bg-primary/5 border-primary/20 hover:bg-primary/10'
                     : 'bg-background border-border hover:bg-muted'
-                }`}
+                  }`}
               >
                 <div className="flex items-start gap-3 md:gap-4">
                   <div className="flex-shrink-0">
-                    <div 
-                      className={`w-2.5 h-2.5 md:w-3 md:h-3 rounded-full mt-1 ${
-                        notification.unread ? 'bg-primary' : 'bg-muted-foreground/50'
-                      }`}
+                    <div
+                      className={`w-2.5 h-2.5 md:w-3 md:h-3 rounded-full mt-1 ${notification.unread ? 'bg-primary' : 'bg-muted-foreground/50'
+                        }`}
                     />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -359,7 +372,7 @@ const Topbar = () => {
                       <h4 className="font-semibold text-foreground text-sm md:text-base truncate flex-1">
                         {notification.title}
                       </h4>
-                      <Badge 
+                      <Badge
                         variant={notification.unread ? "default" : "secondary"}
                         className="text-xs px-1.5 md:px-2 py-0.5"
                       >
@@ -384,10 +397,10 @@ const Topbar = () => {
               </div>
             ))}
           </div>
-          
+
           <DialogFooter className="pt-2">
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               onClick={() => setNotificationsDialogOpen(false)}
               className="w-full"
             >
@@ -402,9 +415,9 @@ const Topbar = () => {
         <DialogContent className="w-[95vw] max-w-lg sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="text-center">
             <div className="mx-auto mb-4 md:mb-6">
-              <div 
+              <div
                 className="w-20 h-20 sm:w-24 sm:h-24 md:w-32 md:h-32 mx-auto rounded-full border-4 border-primary/20 p-1 bg-gradient-to-br from-primary/10 to-secondary/10 shadow-lg overflow-hidden"
-                style={{ 
+                style={{
                   backgroundImage: profileData.profilePicture ? `url(${profileData.profilePicture})` : 'none',
                   backgroundSize: 'cover',
                   backgroundPosition: 'center'
@@ -417,7 +430,7 @@ const Topbar = () => {
                 )}
               </div>
             </div>
-            
+
             <DialogTitle className="text-xl md:text-2xl font-bold">Profile</DialogTitle>
           </DialogHeader>
 
@@ -429,7 +442,7 @@ const Topbar = () => {
               {editMode ? (
                 <Input
                   value={tempProfileData.name}
-                  onChange={(e) => setTempProfileData({...tempProfileData, name: e.target.value})}
+                  onChange={(e) => setTempProfileData({ ...tempProfileData, name: e.target.value })}
                   className="text-base md:text-lg font-semibold"
                 />
               ) : (
@@ -444,7 +457,7 @@ const Topbar = () => {
               {editMode ? (
                 <Input
                   value={tempProfileData.email}
-                  onChange={(e) => setTempProfileData({...tempProfileData, email: e.target.value})}
+                  onChange={(e) => setTempProfileData({ ...tempProfileData, email: e.target.value })}
                   type="email"
                 />
               ) : (
@@ -459,7 +472,7 @@ const Topbar = () => {
               {editMode ? (
                 <Input
                   value={tempProfileData.phone}
-                  onChange={(e) => setTempProfileData({...tempProfileData, phone: e.target.value})}
+                  onChange={(e) => setTempProfileData({ ...tempProfileData, phone: e.target.value })}
                 />
               ) : (
                 <p className="text-base md:text-lg text-foreground">{profileData.phone}</p>
@@ -473,9 +486,9 @@ const Topbar = () => {
                   Profile Picture
                 </label>
                 <div className="space-y-2 md:space-y-3">
-                  <div 
+                  <div
                     className="w-16 h-16 md:w-20 md:h-20 rounded-full mx-auto mb-2 md:mb-3 border-2 border-muted overflow-hidden bg-gradient-to-r from-muted to-muted-foreground/20 flex items-center justify-center"
-                    style={{ 
+                    style={{
                       backgroundImage: profileImagePreview ? `url(${profileImagePreview})` : 'none',
                       backgroundSize: 'cover',
                       backgroundPosition: 'center'
@@ -506,13 +519,13 @@ const Topbar = () => {
           <DialogFooter className="gap-2 pt-2 flex-col sm:flex-row">
             {!editMode ? (
               <>
-                <Button 
+                <Button
                   onClick={handleProfileEdit}
                   className="w-full sm:flex-1 bg-primary hover:bg-primary/90"
                 >
                   Edit Profile
                 </Button>
-                <Button 
+                <Button
                   variant="ghost"
                   onClick={handleCloseDialog}
                   className="w-full sm:w-auto"
@@ -522,14 +535,14 @@ const Topbar = () => {
               </>
             ) : (
               <>
-                <Button 
+                <Button
                   variant="outline"
                   onClick={handleCancelEdit}
                   className="w-full sm:w-auto"
                 >
                   Cancel
                 </Button>
-                <Button 
+                <Button
                   onClick={handleProfileUpdate}
                   className="w-full sm:flex-1"
                   disabled={

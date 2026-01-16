@@ -258,6 +258,7 @@ export const finalizeExamResults = async (req, res) => {
  * STUDENT CONTROLLERS
  */
 
+// STUDENT CONTROLLERS
 export const getStudentExams = async (req, res) => {
     try {
         const userId = req.user.userId;
@@ -266,13 +267,19 @@ export const getStudentExams = async (req, res) => {
             return res.status(404).json({ success: false, message: "Student record not found" });
         }
 
+        // Debug logging
+        console.log(`Fetching exams for student: ${student.studentId} (Class: ${student.classId}, Joined: ${student.admissionDate})`);
+
         const exams = await Exam.find({
             classId: student.classId,
-            status: { $in: ['SCHEDULED', 'Results Published'] }
+            status: { $in: ['SCHEDULED', 'Results Published'] },
+            startTime: { $gte: student.createdAt }
         })
             .populate('subjectId', 'name')
             .populate('teacherId', 'name')
             .sort({ startTime: 1 });
+
+        console.log(`Found ${exams.length} exams for student ${student.studentId}`);
 
         // Merge with submission status
         const examsWithStatus = await Promise.all(exams.map(async (exam) => {
@@ -381,6 +388,8 @@ export const getExamResult = async (req, res) => {
     }
 };
 
+import { calculateStudentResults } from '../utils/resultHelper.js';
+
 export const getLatestStudentResult = async (req, res) => {
     try {
         const userId = req.user.userId;
@@ -389,76 +398,38 @@ export const getLatestStudentResult = async (req, res) => {
             return res.status(404).json({ success: false, message: "Student record not found" });
         }
 
-        // 1. Find the most recently published exam to establish the "latest unit test"
-        const latestExam = await Exam.findOne({
-            classId: student.classId,
-            status: 'Results Published'
-        }).sort({ unitTestOrder: -1, endTime: -1 });
+        const resultData = await calculateStudentResults(student._id);
 
-        if (!latestExam) {
+        if (!resultData) {
             return res.status(200).json({ success: true, data: null, message: "No published results found" });
         }
 
-        // Identify the Unit Test Name (fallback to title if undefined)
-        const currentUnitTestName = latestExam.unitTestName || latestExam.title;
-
-        // 2. Find ALL exams in this Unit Test for this class
-        const relatedExams = await Exam.find({
-            classId: student.classId,
-            status: 'Results Published',
-            // Match either by unitTestName OR title (for backward compat)
-            $or: [
-                { unitTestName: currentUnitTestName },
-                { title: currentUnitTestName } // Fallback for old data
-            ]
-        }).populate('subjectId', 'name');
-
-        // 3. Fetch submissions for these exams
-        const examIds = relatedExams.map(e => e._id);
-        const submissions = await ExamSubmission.find({
-            examId: { $in: examIds },
-            studentId: student._id
-        });
-
-        // 4. Construct the Result Card (Aggregation)
-        let totalObtained = 0;
-        let totalMax = 0;
-        const subjectResults = relatedExams.map(exam => {
-            const sub = submissions.find(s => s.examId.toString() === exam._id.toString());
-            const marks = sub ? sub.marksObtained : 0;
-            const status = !sub ? 'Absent' : (marks / exam.totalMarks >= 0.4 ? 'PASS' : 'FAIL');
-
-            totalObtained += marks;
-            totalMax += exam.totalMarks;
-
-            return {
-                _id: exam._id,
-                subject: exam.subjectId ? exam.subjectId.name : exam.title,
-                marksObtained: marks,
-                totalMarks: exam.totalMarks,
-                percentage: exam.totalMarks > 0 ? (marks / exam.totalMarks) * 100 : 0,
-                status,
-                grade: calculateGrade(exam.totalMarks > 0 ? (marks / exam.totalMarks) * 100 : 0),
-                remarks: sub ? sub.remarks : "Absent"
-            };
-        });
-
-        const overallPercentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
+        // Map helper format to Student Frontend contract
+        const responseData = {
+            unitTestName: resultData.testName,
+            publishedAt: resultData.date,
+            subjects: resultData.subjects.map(s => ({
+                _id: s._id,
+                subject: s.subjectName,
+                marksObtained: s.marks,
+                totalMarks: s.maxMarks,
+                percentage: s.percentage,
+                status: s.percentage >= 40 ? 'PASS' : 'FAIL', // Re-derive status if needed or add to helper
+                grade: s.grade,
+                remarks: s.remarks
+            })),
+            overall: {
+                totalObtained: resultData.total,
+                totalMax: resultData.maxTotal,
+                percentage: resultData.percentage,
+                grade: resultData.grade,
+                result: resultData.percentage >= 40 ? 'PASS' : 'FAIL'
+            }
+        };
 
         res.status(200).json({
             success: true,
-            data: {
-                unitTestName: currentUnitTestName,
-                publishedAt: latestExam.updatedAt,
-                subjects: subjectResults,
-                overall: {
-                    totalObtained,
-                    totalMax,
-                    percentage: overallPercentage,
-                    grade: calculateGrade(overallPercentage),
-                    result: overallPercentage >= 40 ? 'PASS' : 'FAIL'
-                }
-            }
+            data: responseData
         });
 
     } catch (error) {
@@ -475,7 +446,8 @@ export const getStudentLegacyResults = async (req, res) => {
         // Find all published exams
         const exams = await Exam.find({
             classId: student.classId,
-            status: 'Results Published'
+            status: 'Results Published',
+            startTime: { $gte: student.createdAt }
         }).sort({ endTime: -1 });
 
         // Get unique Unit Test Names

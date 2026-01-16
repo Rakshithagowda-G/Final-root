@@ -1,491 +1,436 @@
-// pages/Meeting.jsx
-import React, { useState, useEffect, useRef } from 'react';
-import { Video, Calendar, Clock, Users, Copy, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Video, Calendar, Clock, Users, Link as LinkIcon, AlertCircle, CheckCircle } from 'lucide-react';
+import api from '../../../../lib/api';
+import { toast } from 'sonner';
 
+const MeetingTypeIcons = {
+  google_meet: <Video className="w-5 h-5 text-green-500" />,
+  zoom: <Video className="w-5 h-5 text-blue-500" />,
+  other: <LinkIcon className="w-5 h-5 text-gray-500" />
+};
 
-const Meeting = () => {
-  const [showMeetingForm, setShowMeetingForm] = useState(true);
-  const [showJitsiMeet, setShowJitsiMeet] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [visibleSections, setVisibleSections] = useState(new Set([0]));
-  
-  const [meetingDetails, setMeetingDetails] = useState({
+export default function MeetingsPage() {
+  const [loading, setLoading] = useState(false);
+  const [meetings, setMeetings] = useState([]);
+  const [classes, setClasses] = useState([]);
+
+  // Form State
+  const [formData, setFormData] = useState({
     title: '',
     description: '',
-    hostName: '',
+    meetingLink: '',
+    meetingType: 'google_meet',
+    selectedMappings: [], // Array of { classId, subjectId, className, subjectName }
+    targetAudience: {
+      students: true,
+      parents: false
+    },
     date: '',
     time: '',
-    duration: '60',
-    participants: '',
-    roomName: ''
+    durationMinutes: 60
   });
 
-  const [scheduledMeetings, setScheduledMeetings] = useState([]);
-  const sectionRefs = useRef([]);
+  const [formErrors, setFormErrors] = useState({});
 
-  // Bidirectional Intersection Observer
   useEffect(() => {
-    const observerOptions = {
-      threshold: 0.15,
-      rootMargin: '0px 0px -50px 0px'
-    };
-
-    const observers = sectionRefs.current.map((ref, index) => {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              setTimeout(() => {
-                setVisibleSections((prev) => new Set([...prev, index]));
-              }, 50);
-            } else {
-              if (index !== 0) {
-                setVisibleSections((prev) => {
-                  const newSet = new Set(prev);
-                  newSet.delete(index);
-                  return newSet;
-                });
-              }
-            }
-          });
-        },
-        observerOptions
-      );
-
-      if (ref) observer.observe(ref);
-      return observer;
-    });
-
-    return () => {
-      observers.forEach((observer) => observer.disconnect());
-    };
-  }, [showMeetingForm]);
-
-  // Load Jitsi Meet API script
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = 'https://meet.jit.si/external_api.js';
-    script.async = true;
-    document.body.appendChild(script);
-
-    return () => {
-      document.body.removeChild(script);
-    };
+    fetchInitialData();
   }, []);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setMeetingDetails(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const fetchInitialData = async () => {
+    try {
+      setLoading(true);
+      const [classesRes, meetingsRes] = await Promise.all([
+        api.get('/teacher/classes'),
+        api.get('/teacher/meetings')
+      ]);
 
-  const generateRoomName = () => {
-    const randomString = Math.random().toString(36).substring(2, 15);
-    return `${meetingDetails.title.replace(/\s+/g, '-').toLowerCase()}-${randomString}`;
-  };
-
-  const handleScheduleMeeting = (e) => {
-    e.preventDefault();
-    
-    const roomName = generateRoomName();
-    const meetingLink = `https://meet.jit.si/${roomName}`;
-    
-    const newMeeting = {
-      ...meetingDetails,
-      roomName,
-      meetingLink,
-      id: Date.now(),
-      status: 'Scheduled'
-    };
-
-    setScheduledMeetings(prev => [...prev, newMeeting]);
-    
-    setMeetingDetails({
-      title: '',
-      description: '',
-      hostName: '',
-      date: '',
-      time: '',
-      duration: '60',
-      participants: '',
-      roomName: ''
-    });
-
-    alert('Meeting scheduled successfully!');
-  };
-
-  const startMeeting = (meeting) => {
-    setMeetingDetails(meeting);
-    setShowJitsiMeet(true);
-    setShowMeetingForm(false);
-  };
-
-  const copyMeetingLink = (link) => {
-    navigator.clipboard.writeText(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const JitsiMeetComponent = ({ roomName, displayName }) => {
-    useEffect(() => {
-      if (window.JitsiMeetExternalAPI && roomName) {
-        const domain = 'meet.jit.si';
-        const options = {
-          roomName: roomName,
-          width: '100%',
-          height: 600,
-          parentNode: document.querySelector('#jitsi-container'),
-          userInfo: {
-            displayName: displayName
-          },
-          configOverwrite: {
-            startWithAudioMuted: true,
-            startWithVideoMuted: false,
-            disableModeratorIndicator: false,
-            enableWelcomePage: false
-          },
-          interfaceConfigOverwrite: {
-            SHOW_JITSI_WATERMARK: false,
-            TOOLBAR_BUTTONS: [
-              'microphone', 'camera', 'closedcaptions', 'desktop', 
-              'fullscreen', 'fodeviceselection', 'hangup', 'profile',
-              'chat', 'recording', 'livestreaming', 'etherpad', 
-              'sharedvideo', 'settings', 'raisehand', 'videoquality',
-              'filmstrip', 'invite', 'feedback', 'stats', 'shortcuts',
-              'tileview', 'videobackgroundblur', 'download', 'help', 'mute-everyone'
-            ]
-          }
-        };
-
-        const api = new window.JitsiMeetExternalAPI(domain, options);
-
-        api.addEventListener('videoConferenceJoined', () => {
-          console.log('User joined the meeting');
-        });
-
-        api.addEventListener('videoConferenceLeft', () => {
-          console.log('User left the meeting');
-        });
-
-        return () => {
-          api.dispose();
-        };
+      if (classesRes.data.success) {
+        setClasses(classesRes.data.data || []);
       }
-    }, [roomName, displayName]);
+      if (meetingsRes.data.success) {
+        setMeetings(meetingsRes.data.meetings || []);
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error);
+      toast.error('Failed to load meetings or classes');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return <div id="jitsi-container" className="rounded-lg overflow-hidden shadow-lg"></div>;
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    if (type === 'checkbox' && name.startsWith('audience_')) {
+      const audienceKey = name.replace('audience_', '');
+      setFormData(prev => ({
+        ...prev,
+        targetAudience: {
+          ...prev.targetAudience,
+          [audienceKey]: checked
+        }
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: value
+      }));
+    }
+  };
+
+  const handleMappingToggle = (mapping) => {
+    setFormData(prev => {
+      const current = prev.selectedMappings;
+      const isSelected = current.some(m => m.classId === mapping.classId && m.subjectId === mapping.subjectId);
+
+      if (isSelected) {
+        return {
+          ...prev,
+          selectedMappings: current.filter(m => !(m.classId === mapping.classId && m.subjectId === mapping.subjectId))
+        };
+      } else {
+        return { ...prev, selectedMappings: [...current, mapping] };
+      }
+    });
+  };
+
+  const validateForm = () => {
+    const errors = {};
+    if (!formData.title.trim()) errors.title = "Title is required";
+    if (!formData.meetingLink.trim()) errors.meetingLink = "Meeting link is required";
+    if (formData.selectedMappings.length === 0) errors.selectedMappings = "Select at least one class/subject";
+    if (!formData.date) errors.date = "Date is required";
+    if (!formData.time) errors.time = "Time is required";
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    try {
+      setLoading(true);
+      // Combine date and time to ISO string
+      const startDateTime = new Date(`${formData.date}T${formData.time}`);
+      const endDateTime = new Date(startDateTime.getTime() + formData.durationMinutes * 60000);
+
+      // Extract unique classIds and subjectIds
+      const uniqueClassIds = [...new Set(formData.selectedMappings.map(m => m.classId))];
+      const uniqueSubjectIds = [...new Set(formData.selectedMappings.map(m => m.subjectId).filter(Boolean))];
+
+      const payload = {
+        title: formData.title,
+        description: formData.description,
+        meetingLink: formData.meetingLink,
+        meetingType: formData.meetingType,
+        classIds: uniqueClassIds,
+        subjectIds: uniqueSubjectIds,
+        targetAudience: formData.targetAudience,
+        startTime: startDateTime.toISOString(),
+        endTime: endDateTime.toISOString(),
+      };
+
+      const res = await api.post('/teacher/meetings', payload);
+
+      if (res.data.success) {
+        toast.success("Meeting scheduled successfully");
+        setMeetings(prev => [res.data.meeting, ...prev]);
+        // Reset form
+        setFormData(prev => ({
+          ...prev,
+          title: '',
+          description: '',
+          meetingLink: '',
+          selectedMappings: [],
+          date: '',
+          time: ''
+        }));
+      }
+    } catch (error) {
+      console.error("Create Meeting Error:", error);
+      toast.error(error.response?.data?.message || "Failed to schedule meeting");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'live': return 'bg-red-100 text-red-700 animate-pulse';
+      case 'completed': return 'bg-gray-100 text-gray-600';
+      default: return 'bg-blue-100 text-blue-700';
+    }
   };
 
   return (
-    <div className="max-w-8xl mx-auto">
+    <div className="max-w-7xl mx-auto space-y-8">
       {/* Header */}
-      <div 
-        ref={(el) => (sectionRefs.current[0] = el)}
-        className={`mb-8 transition-all duration-1000 ease-out ${
-          visibleSections.has(0) ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'
-        }`}
-      >
+      <div>
         <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
-          <Video className="text-[#2F69FF] animate-pulse-slow" size={36} />
-          Jitsi Meetings
+          <Video className="text-blue-600" size={32} />
+          Webinars & Meetings
         </h1>
-        <p className="text-gray-600 mt-2">Schedule and join video meetings with Jitsi Meet</p>
+        <p className="text-gray-600 mt-2">Schedule and manage online classes for your students.</p>
       </div>
 
-      {showMeetingForm && (
-        <div 
-          ref={(el) => (sectionRefs.current[1] = el)}
-          className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-1000 ease-out ${
-            visibleSections.has(1) ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-20'
-          }`}
-        >
-          {/* Schedule Meeting Form */}
-          <div className="bg-white rounded-3xl shadow-lg p-6 hover:shadow-2xl transition-all duration-300">
-            <h2 className="text-xl font-semibold mb-6 text-gray-800 flex items-center gap-2">
-              <Calendar size={24} className="text-[#2F69FF]" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        {/* Create Meeting Form */}
+        <div className="lg:col-span-1">
+          <div className="bg-white rounded-2xl shadow-lg p-6 sticky top-6">
+            <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+              <Calendar className="text-blue-600" size={20} />
               Schedule New Meeting
             </h2>
-            
-            <form onSubmit={handleScheduleMeeting} className="space-y-4">
-              <div className="animate-fade-in-stagger" style={{ animationDelay: '0ms' }}>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Meeting Title 
-                </label>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Title */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
                 <input
                   type="text"
                   name="title"
-                  value={meetingDetails.title}
+                  value={formData.title}
                   onChange={handleInputChange}
-                  required
-                  placeholder="e.g., Math Class - Grade 10"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300"
+                  className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all ${formErrors.title ? 'border-red-500' : 'border-gray-300'}`}
+                  placeholder="e.g., Algebra Revision Class"
                 />
+                {formErrors.title && <p className="text-xs text-red-500 mt-1">{formErrors.title}</p>}
               </div>
 
-              <div className="animate-fade-in-stagger" style={{ animationDelay: '100ms' }}>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Host Name 
-                </label>
-                <input
-                  type="text"
-                  name="hostName"
-                  value={meetingDetails.hostName}
-                  onChange={handleInputChange}
-                  required
-                  placeholder="Your Name"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300"
-                />
-              </div>
-
-              <div className="animate-fade-in-stagger" style={{ animationDelay: '200ms' }}>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description
-                </label>
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
                 <textarea
                   name="description"
-                  value={meetingDetails.description}
+                  rows="2"
+                  value={formData.description}
                   onChange={handleInputChange}
-                  rows="3"
-                  placeholder="Meeting agenda or description..."
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300 resize-none"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="Topics to be covered..."
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4 animate-fade-in-stagger" style={{ animationDelay: '300ms' }}>
+              {/* Link & Type */}
+              <div className="grid grid-cols-1 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Date 
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Meeting Link *</label>
+                  <input
+                    type="url"
+                    name="meetingLink"
+                    value={formData.meetingLink}
+                    onChange={handleInputChange}
+                    className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${formErrors.meetingLink ? 'border-red-500' : 'border-gray-300'}`}
+                    placeholder="https://meet.google.com/..."
+                  />
+                  {formErrors.meetingLink && <p className="text-xs text-red-500 mt-1">{formErrors.meetingLink}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Platform</label>
+                  <select
+                    name="meetingType"
+                    value={formData.meetingType}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  >
+                    <option value="google_meet">Google Meet</option>
+                    <option value="zoom">Zoom</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Date & Time */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
                   <input
                     type="date"
                     name="date"
-                    value={meetingDetails.date}
+                    value={formData.date}
                     onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300"
+                    className={`w-full px-4 py-2 border rounded-lg outline-none ${formErrors.date ? 'border-red-500' : 'border-gray-300'}`}
                   />
                 </div>
-
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Time 
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Time *</label>
                   <input
                     type="time"
                     name="time"
-                    value={meetingDetails.time}
+                    value={formData.time}
                     onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300"
+                    className={`w-full px-4 py-2 border rounded-lg outline-none ${formErrors.time ? 'border-red-500' : 'border-gray-300'}`}
                   />
                 </div>
               </div>
 
-              <div className="animate-fade-in-stagger" style={{ animationDelay: '400ms' }}>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Duration (minutes) 
-                </label>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Duration (Minutes)</label>
                 <select
-                  name="duration"
-                  value={meetingDetails.duration}
+                  name="durationMinutes"
+                  value={formData.durationMinutes}
                   onChange={handleInputChange}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#2F69FF] focus:border-transparent outline-none transition-all duration-300"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg outline-none"
                 >
-                  <option value="30">30 minutes</option>
-                  <option value="45">45 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="90">1.5 hours</option>
-                  <option value="120">2 hours</option>
+                  <option value="30">30 mins</option>
+                  <option value="45">45 mins</option>
+                  <option value="60">60 mins</option>
+                  <option value="90">90 mins</option>
+                  <option value="120">120 mins</option>
                 </select>
+              </div>
+
+              {/* Classes */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Select Classes *</label>
+                <div className={`border rounded-lg p-3 max-h-40 overflow-y-auto ${formErrors.selectedMappings ? 'border-red-500' : 'border-gray-200'}`}>
+                  {classes.length > 0 ? (
+                    classes.map((cls, index) => {
+                      const isChecked = formData.selectedMappings.some(m => m.classId === cls.classId && m.subjectId === cls.subjectId);
+                      return (
+                        <label key={`${cls.classId}-${cls.subjectId || index}`} className="flex items-center gap-2 mb-2 cursor-pointer hover:bg-gray-50 p-1 rounded">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleMappingToggle(cls)}
+                            className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                          />
+                          <span className="text-sm text-gray-700">{cls.className} <span className="text-gray-400 text-xs">({cls.subjectName})</span></span>
+                        </label>
+                      );
+                    })
+                  ) : (
+                    <p className="text-xs text-gray-500">No classes found.</p>
+                  )}
+                </div>
+                {formErrors.selectedMappings && <p className="text-xs text-red-500 mt-1">{formErrors.selectedMappings}</p>}
+              </div>
+
+              {/* Audience */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Target Audience</label>
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="audience_students"
+                      checked={formData.targetAudience.students}
+                      onChange={handleInputChange}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-700">Students</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="audience_parents"
+                      checked={formData.targetAudience.parents}
+                      onChange={handleInputChange}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm text-gray-700">Parents</span>
+                  </label>
+                </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full bg-gradient-to-r from-[#2F69FF] to-[#1e4fd9] text-white py-3 rounded-3xl font-semibold hover:shadow-lg transform hover:scale-105 transition-all duration-300 animate-fade-in-stagger"
-                style={{ animationDelay: '500ms' }}
+                disabled={loading}
+                className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-all disabled:opacity-50 mt-4"
               >
-                Schedule Meeting
+                {loading ? 'Scheduling...' : 'Schedule Meeting'}
               </button>
             </form>
           </div>
+        </div>
 
-          {/* Scheduled Meetings List */}
-          <div className="bg-white rounded-xl shadow-lg p-6 hover:shadow-2xl transition-all duration-300">
-            <h2 className="text-xl font-semibold mb-6 text-gray-800 flex items-center gap-2">
-              <Clock size={24} className="text-[#2F69FF]" />
-              Scheduled Meetings ({scheduledMeetings.length})
-            </h2>
+        {/* Meetings List */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold text-gray-800">Your Scheduled Meetings</h2>
+            <span className="text-gray-500 text-sm">{meetings.length} meetings</span>
+          </div>
 
-            <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar">
-              {scheduledMeetings.length === 0 ? (
-                <div className="text-center py-12 text-gray-400 animate-fade-in">
-                  <Calendar size={48} className="mx-auto mb-3 opacity-50 animate-bounce-slow" />
-                  <p>No meetings scheduled yet</p>
-                </div>
-              ) : (
-                scheduledMeetings.map((meeting, idx) => (
-                  <div
-                    key={meeting.id}
-                    className="border border-gray-200 rounded-lg p-4 hover:shadow-md hover:scale-102 transition-all duration-300 animate-fade-in-stagger"
-                    style={{ animationDelay: `${idx * 80}ms` }}
-                  >
-                    <h3 className="font-semibold text-gray-800 mb-2">{meeting.title}</h3>
-                    <div className="space-y-1 text-sm text-gray-600 mb-3">
-                      <p className="flex items-center gap-2">
-                        <Users size={16} />
-                        Host: {meeting.hostName}
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <Calendar size={16} />
-                        {meeting.date} at {meeting.time}
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <Clock size={16} />
-                        Duration: {meeting.duration} minutes
-                      </p>
+          <div className="space-y-4">
+            {meetings.length === 0 ? (
+              <div className="bg-white rounded-xl shadow p-12 text-center text-gray-500">
+                <Calendar size={48} className="mx-auto mb-4 opacity-50 text-blue-300" />
+                <p className="text-lg">No meetings scheduled.</p>
+                <p className="text-sm">Create your first webinar using the form.</p>
+              </div>
+            ) : (
+              meetings.map((meeting) => (
+                <div key={meeting._id || meeting.id} className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition-all border-l-4 border-blue-500">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-800 mb-1">{meeting.title}</h3>
+                      <p className="text-gray-600 text-sm mb-4">{meeting.description || 'No description provided.'}</p>
+
+                      <div className="flex flex-wrap gap-4 text-sm text-gray-500">
+                        <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded">
+                          <Calendar size={14} />
+                          {new Date(meeting.startTime).toLocaleDateString()}
+                        </span>
+                        <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded">
+                          <Clock size={14} />
+                          {new Date(meeting.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        <span className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded">
+                          Duration: {meeting.durationMinutes} min
+                        </span>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {meeting.targetAudience?.students && (
+                          <span className="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded-full font-medium">Students</span>
+                        )}
+                        {meeting.targetAudience?.parents && (
+                          <span className="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded-full font-medium">Parents</span>
+                        )}
+                        {meeting.classIds && meeting.classIds.length > 0 && (
+                          <span className="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-full font-medium">
+                            {meeting.classIds.length} Classes
+                          </span>
+                        )}
+                        {meeting.subjectIds && meeting.subjectIds.length > 0 && (
+                          <span className="px-2 py-1 bg-green-50 text-green-700 text-xs rounded-full font-medium">
+                            {meeting.subjectIds.length} Subjects
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 mb-3">
-                      <input
-                        type="text"
-                        value={meeting.meetingLink}
-                        readOnly
-                        className="flex-1 px-3 py-1 bg-gray-50 border border-gray-300 rounded text-xs"
-                      />
-                      <button
-                        onClick={() => copyMeetingLink(meeting.meetingLink)}
-                        className="p-2 bg-gray-100 hover:bg-gray-200 rounded transition-all duration-300 hover:scale-110"
-                        title="Copy link"
+                    <div className="flex flex-col items-end gap-3">
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase ${getStatusColor(meeting.status)}`}>
+                        {meeting.status}
+                      </span>
+
+                      <div className="flex items-center gap-1 text-gray-400 text-xs">
+                        {MeetingTypeIcons[meeting.meetingType] || MeetingTypeIcons.other}
+                        <span className="capitalize">{meeting.meetingType?.replace('_', ' ')}</span>
+                      </div>
+
+                      <a
+                        href={meeting.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${meeting.status === 'completed'
+                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : 'bg-blue-600 text-white hover:bg-blue-700'
+                          }`}
+                        onClick={e => meeting.status === 'completed' && e.preventDefault()}
                       >
-                        {copied ? <Check size={16} className="text-green-600 animate-scale-in" /> : <Copy size={16} />}
-                      </button>
+                        {meeting.status === 'live' ? 'Join Now' : 'Join Link'}
+                      </a>
                     </div>
-
-                    <button
-                      onClick={() => startMeeting(meeting)}
-                      className="w-full bg-[#2F69FF] text-white py-2 rounded-lg font-medium hover:bg-[#1e4fd9] hover:scale-105 transition-all duration-300"
-                    >
-                      Join Meeting
-                    </button>
                   </div>
-                ))
-              )}
-            </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
-      )}
-
-      {/* Jitsi Meet Video Conference */}
-      {showJitsiMeet && (
-        <div className="bg-white rounded-xl shadow-lg p-6 animate-fade-in">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold text-gray-800">{meetingDetails.title}</h2>
-            <button
-              onClick={() => {
-                setShowJitsiMeet(false);
-                setShowMeetingForm(true);
-              }}
-              className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 hover:scale-105 transition-all duration-300"
-            >
-              Leave Meeting
-            </button>
-          </div>
-          
-          <div className="animate-slide-up" style={{ animationDelay: '200ms' }}>
-            <JitsiMeetComponent 
-              roomName={meetingDetails.roomName} 
-              displayName={meetingDetails.hostName}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* CSS Animations */}
-      <style jsx>{`
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-
-        @keyframes scale-in {
-          from { opacity: 0; transform: scale(0.9); }
-          to { opacity: 1; transform: scale(1); }
-        }
-
-        @keyframes slide-up {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes fade-in-stagger {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes bounce-slow {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-10px); }
-        }
-
-        @keyframes pulse-slow {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-
-        .animate-fade-in {
-          animation: fade-in 0.3s ease-out forwards;
-        }
-
-        .animate-scale-in {
-          animation: scale-in 0.4s ease-out forwards;
-        }
-
-        .animate-slide-up {
-          animation: slide-up 0.5s ease-out forwards;
-          opacity: 0;
-        }
-
-        .animate-fade-in-stagger {
-          animation: fade-in-stagger 0.5s ease-out forwards;
-          opacity: 0;
-        }
-
-        .animate-bounce-slow {
-          animation: bounce-slow 2s ease-in-out infinite;
-        }
-
-        .animate-pulse-slow {
-          animation: pulse-slow 2s ease-in-out infinite;
-        }
-
-        .hover:scale-102:hover {
-          transform: scale(1.02);
-        }
-
-        /* Custom Scrollbar */
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 2px;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: #f1f5f9;
-          border-radius: 10px;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
-          border-radius: 10px;
-        }
-
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #2563eb;
-        }
-      `}</style>
+      </div>
     </div>
   );
-};
-
-export default Meeting;
+}

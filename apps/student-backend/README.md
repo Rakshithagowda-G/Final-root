@@ -115,4 +115,61 @@ Beyond the home page, the following feature-specific endpoints were implemented:
 - **Setup Guidance**: verified `npm run dev` and `nodemon` configurations.
 
 ---
-*Last Updated: January 07, 2026*
+## 4. Authentication & Security Updates (Jan 15, 2026)
+
+### Admin Authentication System
+A dedicated Admin authentication flow was implemented to support Super Admin capabilities and independent admin sessions.
+
+- **Admin Model (`models/admin.model.js`)**:
+  - Linked to the core `User` collection.
+  - Stores admin-specific fields: `isSuperAdmin`, `name`, `status`.
+- **Admin Controller (`controllers/admin.auth.controller.js`)**:
+  - `login`: Validates `ADMIN` role and sets `admin.sid` session cookie.
+  - `createAdmin`: Allows Super Admins to create new Admin accounts.
+  - `logout`: Destroys only the admin session.
+- **Middleware**:
+  - `requireAdminAuth.js`: Strict session validation for protected admin routes.
+
+### Session Isolation (Critical Fix)
+To resolve conflicts where logging into one role (e.g., Student) would log out others (e.g., Teacher), the session management system was refactored.
+
+- **Split Session Middleware**:
+  - **Student**: `studentSession` (Cookie: `student.sid`)
+  - **Teacher**: `teacherSession` (Cookie: `teacher.sid`)
+  - **Admin**: `adminSession` (Cookie: `admin.sid`)
+- **Outcome**: Users can now be logged in as a Student, Teacher, and Admin *simultaneously* in the same browser without session overwrite.
+
+### Frontend Integration
+- **Login Application (`apps/login`)**:
+  - Updated `LoginRegister.jsx` to dynamically target specific auth endpoints based on the selected role (`/api/student/auth/login`, etc.).
+  - Ensures the correct session cookie is established upon login.
+- **Teacher/Admin Dashboard**:
+  - Updated login logic to support the new role-specific endpoints.
+
+### Verification Tools
+- **Scripts**:
+  - `scripts/create_super_admin.js`: Utility to initialize the first Super Admin account.
+  - `scripts/verify_session_fix.js`: Automated test script that logs in as both Student and Admin to confirm receipt of distinct session cookies.
+- **Command**: Run `npm run verify-sessions` to validate isolation.
+
+---
+*Last Updated: January 15, 2026*
+
+## 5. Recent Feature Integrations (Jan 15, 2026)
+
+### Parent Dashboard
+- **GET `/api/parent/profile`**: 
+  - **Purpose**: Fetches authenticated parent's profile data including linked children.
+  - **Security**: Uses session-based authentication to identify the parent.
+  - **Data Privacy**: Returns safe public data (name, email, phone) and children's basic info, excluding sensitive internal IDs where possible.
+
+### Teacher Dashboard features
+- **Assignment Review System**:
+  - **New Endpoints**: Added capability for teachers to update submission status.
+  - **Functionality**: Teachers can now mark submissions as `Approved` or `Declined`.
+  - **Logic**: Updates the `Submission` model and reflects status changes immediately on the student's assignment view.
+
+- **Teacher Announcements**:
+  - **Controller Updates**: Enhanced `announcement.controller.js` to support teacher-authored announcements.
+  - **Filtering**: Announcements are now correctly filtered by `classId` and `teacherId`, allowing teachers to broadcast messages specifically to their own classes.
+

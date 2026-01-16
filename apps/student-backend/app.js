@@ -4,6 +4,9 @@ import session from 'express-session';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import MongoStore from 'connect-mongo';
+import dotenv from 'dotenv';
+dotenv.config();
 import healthRoutes from './routes/health.routes.js';
 import studentHomeRoutes from './routes/student.home.routes.js';
 import studentResultsRoutes from './routes/student.results.routes.js';
@@ -24,6 +27,14 @@ import authRoutes from './routes/auth.routes.js';
 import teacherHomeRoutes from './routes/teacher.home.routes.js';
 import teacherRoutes from './routes/teacher.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
+import adminAuthRoutes from './routes/admin.auth.routes.js';
+import parentAuthRoutes from './routes/parent.auth.routes.js';
+import parentRoutes from './routes/parent.routes.js';
+import parentAttendanceRoutes from './routes/parent.attendance.routes.js';
+import adminManagementRoutes from './routes/admin.management.routes.js';
+import studentMeetingRoutes from './routes/student.meeting.routes.js';
+import teacherMeetingRoutes from './routes/teacher.meeting.routes.js';
+import parentMeetingRoutes from './routes/parent.meeting.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -94,25 +105,93 @@ app.use('/uploads', express.static(uploadsPath, {
 
 console.log('✅ Static file serving configured successfully');
 
-app.use(session({
+const mongoUrl = process.env.MONGODB_URI || 'mongodb://localhost:27017/student_db';
+
+const baseSessionConfig = {
     secret: process.env.SESSION_SECRET || 'lms-secret-key-123',
     resave: false,
     saveUninitialized: false,
-    rolling: true, // Reset maxAge on every response
-    name: 'connect.sid', // Default name
+    rolling: true,
     cookie: {
         secure: false, // Set to true if using https
         httpOnly: true,
-        sameSite: 'lax', // Correct for cross-port on same domain (localhost)
+        sameSite: 'lax',
         maxAge: 24 * 60 * 60 * 1000, // 1 day
         path: '/'
     }
-}));
+};
+
+// 1. Student Session
+const studentSession = session({
+    ...baseSessionConfig,
+    name: 'student.sid',
+    store: MongoStore.create({
+        mongoUrl,
+        collectionName: 'sessions_student',
+        ttl: 24 * 60 * 60 // 1 day
+    })
+});
+
+// 2. Teacher Session
+const teacherSession = session({
+    ...baseSessionConfig,
+    name: 'teacher.sid',
+    store: MongoStore.create({
+        mongoUrl,
+        collectionName: 'sessions_teacher',
+        ttl: 24 * 60 * 60
+    })
+});
+
+// 3. Admin Session
+const adminSession = session({
+    ...baseSessionConfig,
+    name: 'admin.sid',
+    store: MongoStore.create({
+        mongoUrl,
+        collectionName: 'sessions_admin',
+        ttl: 24 * 60 * 60
+    })
+});
+
+// 4. Parent Session
+const parentSession = session({
+    ...baseSessionConfig,
+    name: 'parent.sid',
+    store: MongoStore.create({
+        mongoUrl,
+        collectionName: 'sessions_parent',
+        ttl: 24 * 60 * 60
+    })
+});
+
+// Apply Sessions to Route Prefixes
+app.use('/api/student', studentSession);
+app.use('/api/teacher', teacherSession);
+app.use('/api/admin', adminSession);
+app.use('/api/parent', parentSession);
+// Legacy support for existing student frontend calling /api/auth
+app.use('/api/auth', studentSession);
 
 // Routes
 app.use('/health', healthRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/upload', uploadRoutes);
+app.use('/api/auth', authRoutes); // Legacy generic auth (defaults to student session via prefix above if mounted? No, /api/auth is root)
+// Mount scoped auth routes
+app.use('/api/student/auth', authRoutes);
+app.use('/api/teacher/auth', authRoutes);
+app.use('/api/admin/auth', adminAuthRoutes);
+app.use('/api/parent/auth', parentAuthRoutes);
+app.use('/api/parent', parentRoutes); // Data routes
+app.use('/api/parent/attendance', parentAttendanceRoutes);
+app.use('/api/parent/meetings', parentMeetingRoutes);
+app.use('/api/admin', adminManagementRoutes); // Mounts /admins endpoints
+
+app.use('/api/upload', uploadRoutes); // Generic upload (public/no-session)
+// Mount uploads under role prefixes to inherit session middleware
+app.use('/api/teacher/upload', uploadRoutes);
+app.use('/api/student/upload', uploadRoutes);
+app.use('/api/admin/upload', uploadRoutes);
+
 app.use('/api/student/home', studentHomeRoutes);
 app.use('/api/student/results', studentResultsRoutes);
 app.use('/api/student/announcements', studentAnnouncementRoutes);
@@ -124,8 +203,10 @@ app.use('/api/student/assignments', studentAssignmentsRoutes);
 app.use('/api/student/subjects', studentSubjectRoutes);
 app.use('/api/student/timetable', studentTimetableRoutes);
 app.use('/api/student/exams', studentExamRoutes);
+app.use('/api/student/meetings', studentMeetingRoutes);
 app.use('/api/student/library', libraryRoutes);
 app.use('/api/teacher/home', teacherHomeRoutes);
+app.use('/api/teacher/meetings', teacherMeetingRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/admin/attendance', adminAttendanceRoutes);
 app.use('/api/admin/dashboard', adminDashboardRoutes);

@@ -9,8 +9,8 @@ export const ParentAnnouncements = () => {
     useEffect(() => {
         const fetchAnnouncements = async () => {
             try {
-                const data = await ParentService.getAnnouncements();
-                setAnnouncements(Array.isArray(data) ? data : []);
+                const response = await ParentService.getAnnouncements();
+                setAnnouncements(response.success && Array.isArray(response.announcements) ? response.announcements : []);
             } catch (err) {
                 console.error("Error fetching announcements:", err);
             } finally {

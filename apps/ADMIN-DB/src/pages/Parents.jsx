@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import api from "@/lib/axios";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,8 @@ const Parents = () => {
     new Set(
       parents.length > 0
         ? parents.flatMap((parent) =>
-            parent.children.map((child) => child.class)
-          )
+          parent.children.map((child) => child.class)
+        )
         : []
     )
   ).sort((a, b) => {
@@ -55,283 +56,32 @@ const Parents = () => {
   });
 
   useEffect(() => {
-    // Set students data first
-    const studentsData = [
-      {
-        id: 1,
-        studentId: "STU-2024-001",
-        name: "Aarav Sharma",
-        rollNumber: "2024001",
-        class: 1,
-        age: 6,
-        dateOfBirth: "2018-05-15",
-        nationalId: "AADHAAR-1234-5678-9012",
-        proofOfId: "Birth Certificate",
-        fatherName: "Rajesh Sharma",
-        motherName: "Priya Sharma",
-        parentName: "Rajesh Sharma",
-        email: "aarav.sharma@student.com",
-        phone: "9876543210",
-        address: "123 MG Road, Bandra West, Mumbai, Maharashtra 400050",
-        profilePicture: "https://images.unsplash.com/photo-1546456073-92b9f0a8d413?w=400",
-        registeredBy: "Parent",
-        discoverySource: "Google Search",
-        attendance: 92,
-        ptmsAttended: 3,
-        backlogs: 0,
-        averageGrade: "A",
-        yearwiseMarks: [
-          { year: "2024", subject: "Mathematics", marks: 88, grade: "A" },
-          { year: "2024", subject: "English", marks: 92, grade: "A+" },
-          { year: "2024", subject: "Science", marks: 85, grade: "A" },
-          { year: "2024", subject: "Hindi", marks: 90, grade: "A" },
-        ],
-        teacherFeedback: [
-          {
-            teacherName: "Ms. Priya Sharma",
-            subject: "Mathematics",
-            comment: "Excellent student with great potential. Shows strong analytical skills.",
-            date: "2024-11-15"
-          }
-        ],
-        coursesPurchased: [
-          {
-            name: "Advanced Mathematics",
-            instructor: "Dr. Sarah Johnson",
-            status: "In Progress",
-            purchaseDate: "2024-01-10"
-          }
-        ],
-        fees: {
-          total: 50000,
-          paid: 30000,
-          pending: 20000,
-          nextDueDate: "2025-01-15"
-        }
-      },
-      {
-        id: 2,
-        studentId: "STU-2024-002",
-        name: "Diya Patel",
-        rollNumber: "2024002",
-        class: 1,
-        age: 6,
-        dateOfBirth: "2018-08-22",
-        nationalId: "AADHAAR-2345-6789-0123",
-        proofOfId: "Birth Certificate",
-        fatherName: "Amit Patel",
-        motherName: "Neha Patel",
-        parentName: "Neha Patel",
-        email: "diya.patel@student.com",
-        phone: "9876543211",
-        address: "45 Park Street, Andheri East, Mumbai, Maharashtra 400069",
-        profilePicture: "https://images.unsplash.com/photo-1554780336-390462301acf?w=400",
-        registeredBy: "Parent",
-        discoverySource: "Social Media",
-        attendance: 95,
-        ptmsAttended: 4,
-        backlogs: 0,
-        averageGrade: "A+",
-        yearwiseMarks: [
-          { year: "2024", subject: "Mathematics", marks: 95, grade: "A+" },
-          { year: "2024", subject: "English", marks: 93, grade: "A+" },
-          { year: "2024", subject: "Science", marks: 90, grade: "A" },
-          { year: "2024", subject: "Hindi", marks: 94, grade: "A+" },
-        ],
-        teacherFeedback: [
-          {
-            teacherName: "Ms. Priya Sharma",
-            subject: "English",
-            comment: "Outstanding performance in class. Very attentive and participative.",
-            date: "2024-11-20"
-          }
-        ],
-        coursesPurchased: [
-          {
-            name: "English Literature",
-            instructor: "Ms. Priya Sharma",
-            status: "Completed",
-            purchaseDate: "2024-01-05"
-          }
-        ],
-        fees: {
-          total: 50000,
-          paid: 50000,
-          pending: 0,
-          nextDueDate: null
-        }
-      },
-      {
-        id: 6,
-        studentId: "STU-2024-006",
-        name: "Ishaan Gupta",
-        rollNumber: "2024006",
-        class: 3,
-        age: 8,
-        dateOfBirth: "2016-09-14",
-        nationalId: "AADHAAR-6789-0123-4567",
-        proofOfId: "Birth Certificate",
-        fatherName: "Amit Gupta",
-        motherName: "Sneha Gupta",
-        parentName: "Amit Gupta",
-        email: "ishaan.gupta@student.com",
-        phone: "9876543215",
-        address: "89 Rose Garden, Sector 15, Gurgaon, Haryana 122001",
-        profilePicture: "https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=400",
-        registeredBy: "Parent",
-        discoverySource: "Google Search",
-        attendance: 85,
-        ptmsAttended: 2,
-        backlogs: 2,
-        averageGrade: "B",
-        yearwiseMarks: [
-          { year: "2024", subject: "Mathematics", marks: 72, grade: "B" },
-          { year: "2024", subject: "English", marks: 75, grade: "B+" },
-        ],
-        teacherFeedback: [],
-        coursesPurchased: [],
-        fees: {
-          total: 60000,
-          paid: 20000,
-          pending: 40000,
-          nextDueDate: "2024-12-15"
-        }
-      },
-      {
-        id: 7,
-        studentId: "STU-2024-007",
-        name: "Kavya Gupta",
-        rollNumber: "2024007",
-        class: 5,
-        age: 10,
-        dateOfBirth: "2014-12-05",
-        nationalId: "AADHAAR-7890-1234-5678",
-        proofOfId: "Aadhar Card",
-        fatherName: "Amit Gupta",
-        motherName: "Sneha Gupta",
-        parentName: "Amit Gupta",
-        email: "kavya.gupta@student.com",
-        phone: "9876543216",
-        address: "89 Rose Garden, Sector 15, Gurgaon, Haryana 122001",
-        profilePicture: "https://images.unsplash.com/photo-1581403341630-a6e0b9d2d257?w=400",
-        registeredBy: "Parent",
-        discoverySource: "Referral from Friend",
-        attendance: 93,
-        ptmsAttended: 4,
-        backlogs: 0,
-        averageGrade: "A",
-        yearwiseMarks: [
-          { year: "2024", subject: "Mathematics", marks: 90, grade: "A" },
-          { year: "2024", subject: "English", marks: 92, grade: "A+" },
-        ],
-        teacherFeedback: [],
-        coursesPurchased: [],
-        fees: {
-          total: 65000,
-          paid: 45000,
-          pending: 20000,
-          nextDueDate: "2025-01-25"
-        }
-      },
-    ];
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [parentsRes, studentsRes] = await Promise.all([
+          api.get("/admin/parents"),
+          api.get("/admin/students")
+        ]);
 
-    setStudents(studentsData);
+        if (parentsRes.data.success) {
+          setParents(parentsRes.data.parents);
+        }
 
-    setParents([
-      {
-        id: 1,
-        parentId: "PRT-2024-001",
-        name: "Rajesh Sharma",
-        email: "rajesh.sharma@parent.com",
-        phone: "9876543210",
-        address: "123 MG Road, Bandra West, Mumbai, Maharashtra 400050",
-        nationalId: "AADHAAR-1234-5678-9012",
-        occupation: "Software Engineer",
-        registrationDate: "2024-01-10",
-        profilePicture: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400",
-        ptmsAttended: 8,
-        messagesSent: 12,
-        lastLogin: "Today",
-        children: [
-          { 
-            studentId: 1,
-            name: "Aarav Sharma", 
-            class: "Class 1",
-            rollNumber: "2024001" 
-          }
-        ],
-        fees: {
-          total: 50000,
-          paid: 30000,
-          pending: 20000,
-          nextDueDate: "2025-01-15"
+        if (studentsRes.data.success) {
+          setStudents(studentsRes.data.data);
         }
-      },
-      {
-        id: 2,
-        parentId: "PRT-2024-002",
-        name: "Neha Patel",
-        email: "neha.patel@parent.com",
-        phone: "9876543211",
-        address: "45 Park Street, Andheri East, Mumbai, Maharashtra 400069",
-        nationalId: "AADHAAR-2345-6789-0123",
-        occupation: "Doctor",
-        registrationDate: "2024-01-08",
-        profilePicture: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400",
-        ptmsAttended: 10,
-        messagesSent: 15,
-        lastLogin: "Yesterday",
-        children: [
-          { 
-            studentId: 2,
-            name: "Diya Patel", 
-            class: "Class 1",
-            rollNumber: "2024002" 
-          }
-        ],
-        fees: {
-          total: 50000,
-          paid: 50000,
-          pending: 0,
-          nextDueDate: null
-        }
-      },
-      {
-        id: 6,
-        parentId: "PRT-2024-006",
-        name: "Amit Gupta",
-        email: "amit.gupta@parent.com",
-        phone: "9876543215",
-        address: "89 Rose Garden, Sector 15, Gurgaon, Haryana 122001",
-        nationalId: "AADHAAR-6789-0123-4567",
-        occupation: "Chartered Accountant",
-        registrationDate: "2024-01-05",
-        profilePicture: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400",
-        ptmsAttended: 9,
-        messagesSent: 18,
-        lastLogin: "Today",
-        children: [
-          { 
-            studentId: 6,
-            name: "Ishaan Gupta", 
-            class: "Class 3",
-            rollNumber: "2024006" 
-          },
-          { 
-            studentId: 7,
-            name: "Kavya Gupta", 
-            class: "Class 5",
-            rollNumber: "2024007" 
-          },
-        ],
-        fees: {
-          total: 125000,
-          paid: 75000,
-          pending: 50000,
-          nextDueDate: "2025-01-10"
-        }
-      },
-    ]);
+
+      } catch (err) {
+        console.error("Error fetching data:", err);
+        setError("Failed to load data from server.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
   }, []);
 
   // Filter parents by selected class
@@ -339,8 +89,8 @@ const Parents = () => {
     selectedClass === ""
       ? parents
       : parents.filter((parent) =>
-          parent.children.some((child) => child.class === selectedClass)
-        );
+        parent.children.some((child) => child.class === selectedClass)
+      );
 
   const handleCardClick = (parent) => {
     setSelectedParent(parent);
@@ -376,9 +126,9 @@ const Parents = () => {
                 All Classes
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              
+
               <div className="py-1">
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   className="cursor-pointer p-2 hover:bg-accent text-sm"
                   onClick={() => toggleGroup('lower')}
                   onSelect={(e) => e.preventDefault()}
@@ -402,11 +152,11 @@ const Parents = () => {
                   </div>
                 )}
               </div>
-              
+
               <DropdownMenuSeparator />
-              
+
               <div className="py-1">
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   className="cursor-pointer p-2 hover:bg-accent text-sm"
                   onClick={() => toggleGroup('upper')}
                   onSelect={(e) => e.preventDefault()}
@@ -496,8 +246,8 @@ const Parents = () => {
                       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                         <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border-2 border-primary/20 flex-shrink-0">
                           {parent.profilePicture ? (
-                            <img 
-                              src={parent.profilePicture} 
+                            <img
+                              src={parent.profilePicture}
                               alt={parent.name}
                               className="w-full h-full object-cover"
                             />

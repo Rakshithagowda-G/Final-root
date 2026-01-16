@@ -125,7 +125,7 @@ const AssignmentsPage = () => {
     formData.append('file', file);
     formData.append('uploadType', 'assignment');
 
-    const response = await api.post('/upload/assignment', formData, {
+    const response = await api.post('/teacher/upload/assignment', formData, {
       headers: {
         'Content-Type': 'multipart/form-data'
       }
@@ -182,7 +182,8 @@ const AssignmentsPage = () => {
       }
     } catch (error) {
       console.error("Error creating assignment:", error);
-      toast.error(error.response?.data?.message || "Failed to create assignment");
+      const errorMessage = error.response?.data?.message || error.message || "Failed to create assignment";
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }

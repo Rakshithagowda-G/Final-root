@@ -14,7 +14,7 @@ import { StudentPerformance } from "@/components/ui/student-performance";
 import { ClassWallMessages } from "@/components/ui/class-wall-messages";
 import { DueAssignments } from "@/components/ui/due-assignments";
 import { useTheme } from "../../context/ThemeContext";
-import { getLatestAnnouncements, getWelcomeData } from "@/lib/api";
+import { getLatestAnnouncements, getWelcomeData, logout as apiLogout } from "@/lib/api";
 
 
 export function SidebarDemo() {
@@ -135,11 +135,19 @@ export function SidebarDemo() {
   const [currentPage, setCurrentPage] = useState("dashboard");
 
   // Handle link clicks
-  const handleLinkClick = (label) => {
+  const handleLinkClick = async (label) => {
     if (label === "Dashboard") {
       setCurrentPage("dashboard");
+    } else if (label === "Logout") {
+      try {
+        if (window.confirm("Are you sure you want to logout?")) {
+          await apiLogout();
+          window.location.href = "http://localhost:3000";
+        }
+      } catch (error) {
+        console.error("Logout failed:", error);
+      }
     }
-    // Profile and other routes are handled by React Router
   };
 
   return (

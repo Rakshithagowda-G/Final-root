@@ -21,6 +21,9 @@ router.get('/classes', adminController.getClasses);
 router.post('/subjects', adminController.createSubject);
 router.get('/subjects', adminController.getSubjects);
 
+// Parent Management
+router.get('/parents', adminController.getParents);
+
 // Student Management
 router.post('/students', adminController.createStudent);
 router.get('/students', adminController.getStudents);

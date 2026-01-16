@@ -1,12 +1,24 @@
 import React, { useState } from "react";
-import { Search, MessageCircle } from "lucide-react";
+import { Search, MessageCircle, LogOut } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { ChatBox } from "./chat-box";
+import { logout as apiLogout } from "../../lib/api";
 
 export const DashboardNavbar = ({ onProfileClick, studentName }) => {
   const location = useLocation();
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      if (window.confirm("Are you sure you want to logout?")) {
+        await apiLogout();
+        window.location.href = "http://localhost:3000";
+      }
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
 
   let pageTitle = "Dashboard";
   if (location.pathname === "/courses") {
@@ -67,6 +79,21 @@ export const DashboardNavbar = ({ onProfileClick, studentName }) => {
             >
               <MessageCircle className="h-4 w-4 md:h-5 md:w-5 text-white" />
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-red-500 rounded-full border-2 border-[#F0F2F5]"></span>
+            </button>
+          </div>
+
+          {/* Logout icon */}
+          <div className="relative flex-shrink-0">
+            <button
+              onClick={handleLogout}
+              className={cn(
+                "relative w-9 h-9 md:w-10 md:h-10 rounded-full",
+                "bg-red-50 flex items-center justify-center",
+                "hover:bg-red-100 transition-colors duration-200 border border-red-100"
+              )}
+              title="Logout"
+            >
+              <LogOut className="h-4 w-4 md:h-5 md:w-5 text-red-600" />
             </button>
           </div>
         </div>

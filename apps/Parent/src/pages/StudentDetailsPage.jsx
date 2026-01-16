@@ -1,24 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import ProfileHeader from '../components/attendance/ProfileHeader';
-import AttendanceRate from '../components/attendance/AttendanceRate';
+import TargetAttendanceCard from '../components/attendance/TargetAttendanceCard';
+
 import VerticalMetric from '../components/attendance/VerticalMetric';
 import TopStudentsTable from '../components/attendance/TopStudentsTable';
 import { CheckCircle, XCircle, Calendar, Loader2 } from 'lucide-react';
 import { PageWithSidebar } from '../components/layouts/PageWithSidebar';
 import { DashboardNavbar } from '../components/ui/dashboard-navbar';
-import ParentService, { DEFAULT_STUDENT_ID } from '../services/ParentService';
+import ParentService from '../services/ParentService';
+import { useParentAuth } from '../contexts/ParentAuthContext';
 
 function StudentDetailsPage() {
+  const { selectedChild } = useParentAuth();
   const [loading, setLoading] = useState(true);
   const [headerData, setHeaderData] = useState(null);
   const [summaryData, setSummaryData] = useState(null);
   const [yearlyRateData, setYearlyRateData] = useState(null);
+
   const [subjectsData, setSubjectsData] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const studentId = urlParams.get('studentId') || DEFAULT_STUDENT_ID;
+      if (!selectedChild) {
+        setLoading(false);
+        return;
+      }
+
+      const studentId = selectedChild.studentId;
 
       console.log(`[StudentDetailsPage] Initializing attendance data fetch for studentId: ${studentId}`);
 
@@ -47,7 +55,7 @@ function StudentDetailsPage() {
       }
     };
     fetchData();
-  }, []);
+  }, [selectedChild]);
 
   if (loading) {
     return (
@@ -76,14 +84,14 @@ function StudentDetailsPage() {
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
                 {/* Attendance Rate */}
                 <div className="xl:col-span-4 space-y-4 sm:space-y-6">
-                  <AttendanceRate data={yearlyRateData} />
+                  <TargetAttendanceCard data={yearlyRateData} />
                 </div>
 
                 {/* Summary Metrics */}
                 <div className="xl:col-span-8">
                   <div className="bg-card rounded-card shadow-card p-4 mb-4 sm:mb-6 overflow-hidden min-h-[300px] sm:min-h-[420px]" style={{ boxShadow: "0 6px 20px rgba(15,23,42,0.06)" }}>
                     <h3 className="text-lg sm:text-[20px] font-poppins font-semibold text-[#0F172A] mb-4">Summary</h3>
-                    <div className="flex flex-col xl:flex-row flex-wrap gap-4 sm:gap-6 justify-center items-center">
+                    <div className="flex flex-col xl:flex-row flex-wrap gap-4 sm:gap-6 justify-center items-center h-full">
                       <VerticalMetric
                         value={monthlySummary.totalPresent || 0}
                         label="Total Present"

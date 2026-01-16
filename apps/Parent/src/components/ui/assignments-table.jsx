@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { FileText, CheckCircle, Clock, AlertCircle, Calculator, Beaker, BookOpen, BookA, Code, TestTube, Loader2, Info } from "lucide-react";
-import ParentService, { DEFAULT_STUDENT_ID } from "@/services/ParentService";
+import ParentService from "@/services/ParentService";
+import { useParentAuth } from "@/contexts/ParentAuthContext";
 
 // Subject icon mapping
 const subjectIcons = {
@@ -42,17 +43,23 @@ const getStatusDetails = (status) => {
     }
 };
 export const AssignmentsTable = () => {
+    const { selectedChild } = useParentAuth();
     const [assignments, setAssignments] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchAssignments = async () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const studentId = urlParams.get('studentId') || DEFAULT_STUDENT_ID;
+            if (!selectedChild) {
+                setLoading(false);
+                return;
+            }
 
             try {
-                const data = await ParentService.getAssignments(studentId);
-                setAssignments(data);
+                // Use getHomeAssignments for the dashboard home view
+                const response = await ParentService.getHomeAssignments();
+                if (response.success) {
+                    setAssignments(response.assignments);
+                }
             } catch (err) {
                 console.error("Error fetching assignments:", err);
             } finally {
@@ -60,7 +67,7 @@ export const AssignmentsTable = () => {
             }
         };
         fetchAssignments();
-    }, []);
+    }, [selectedChild]);
 
     const safeAssignments = Array.isArray(assignments) ? assignments : [];
 

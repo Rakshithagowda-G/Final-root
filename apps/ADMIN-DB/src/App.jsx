@@ -22,7 +22,9 @@ import Announcements from "./pages/Announcements";
 import CreateClass from "./pages/CreateClass";
 import Timetable from "./pages/Timetable";
 import Exams from "./pages/Exams";
+import AdminManagement from "./pages/AdminManagement";
 import { ProfileProvider } from "@/contexts/ProfileContext";
+import { AuthProvider } from './contexts/AuthContext';
 
 import Sidebar from "./components/layout/Sidebar";
 import Topbar from "./components/layout/Topbar";
@@ -30,42 +32,44 @@ import Topbar from "./components/layout/Topbar";
 const queryClient = new QueryClient();
 
 const App = () => (
-
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <ProfileProvider>
-        <SidebarProvider>
-          <BrowserRouter>
-            <div className="min-h-screen bg-sidebar p-3">
-              <Layout>
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/requests" element={<Requests />} />
-                  <Route path="/add-teacher" element={<AddTeacher />} />
-                  <Route path="/teachers" element={<Teachers />} />
-                  <Route path="/edit-teacher/:id" element={<AddTeacher />} />
-                  <Route path="/students" element={<Students />} />
-                  <Route path="/admin/students" element={<Students />} />
-                  <Route path="/admin/students/:id" element={<StudentDetail />} />
-                  <Route path="/add-student" element={<AddStudent />} />
-                  <Route path="/parents" element={<Parents />} />
-                  <Route path="/subjects" element={<Subjects />} />
-                  <Route path="/attendance" element={<Attendance />} />
-                  <Route path="/results" element={<Results />} />
-                  <Route path="/announcements" element={<Announcements />} />
-                  <Route path="/admin/create-class" element={<CreateClass />} />
-                  <Route path="/admin/timetable" element={<Timetable />} />
-                  <Route path="/admin/exams" element={<Exams />} />
-                  <Route path="*" element={<div className="text-center p-6">Page not found</div>} />
+      <AuthProvider>
+        <ProfileProvider>
+          <SidebarProvider>
+            <BrowserRouter>
+              <div className="min-h-screen bg-sidebar p-3">
+                <Layout>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/requests" element={<Requests />} />
+                    <Route path="/add-teacher" element={<AddTeacher />} />
+                    <Route path="/teachers" element={<Teachers />} />
+                    <Route path="/edit-teacher/:id" element={<AddTeacher />} />
+                    <Route path="/students" element={<Students />} />
+                    <Route path="/admin/students" element={<Students />} />
+                    <Route path="/admin/students/:id" element={<StudentDetail />} />
+                    <Route path="/add-student" element={<AddStudent />} />
+                    <Route path="/parents" element={<Parents />} />
+                    <Route path="/subjects" element={<Subjects />} />
+                    <Route path="/attendance" element={<Attendance />} />
+                    <Route path="/results" element={<Results />} />
+                    <Route path="/announcements" element={<Announcements />} />
+                    <Route path="/admin/create-class" element={<CreateClass />} />
+                    <Route path="/admin/timetable" element={<Timetable />} />
+                    <Route path="/admin/exams" element={<Exams />} />
+                    <Route path="/admin/management" element={<AdminManagement />} />
+                    <Route path="*" element={<div className="text-center p-6">Page not found</div>} />
 
-                </Routes>
-              </Layout>
-            </div>
-          </BrowserRouter>
-        </SidebarProvider>
-      </ProfileProvider>
+                  </Routes>
+                </Layout>
+              </div>
+            </BrowserRouter>
+          </SidebarProvider>
+        </ProfileProvider>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );

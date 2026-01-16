@@ -21,7 +21,10 @@ export const getAssignmentsSummary = async (req, res) => {
         const student = await getAuthenticatedStudent(req);
         if (!student) return res.status(200).json({ total: 0, pending: 0, submitted: 0, overdue: 0 });
 
-        const assignments = await Assignment.find({ classId: student.classId }).lean();
+        const assignments = await Assignment.find({
+            classId: student.classId,
+            createdAt: { $gte: student.createdAt }
+        }).lean();
         const submissions = await Submission.find({ studentId: student._id }).lean();
 
         const submittedAsgIds = new Set(submissions.map(s => s.assignmentId.toString()));
@@ -66,7 +69,10 @@ export const getAssignmentsList = async (req, res) => {
             return res.status(200).json([]);
         }
 
-        const assignments = await Assignment.find({ classId: student.classId })
+        const assignments = await Assignment.find({
+            classId: student.classId,
+            createdAt: { $gte: student.createdAt }
+        })
             .populate('subjectId', 'name')
             .populate('teacherId', 'name')
             .sort({ dueDate: 1 })
@@ -115,6 +121,7 @@ export const getSubmitTodayAssignments = async (req, res) => {
 
         const todayAssignments = await Assignment.find({
             classId: student.classId,
+            createdAt: { $gte: student.createdAt },
             dueDate: {
                 $gte: start,
                 $lt: end
