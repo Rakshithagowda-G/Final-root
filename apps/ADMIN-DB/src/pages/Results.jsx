@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -30,136 +30,81 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 
-// Mock data for results
-const mockResultsData = {
-  "1st Std": [
-    {
-      id: "STU001",
-      name: "Alice Johnson",
-      class: "1st Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 85, maxMarks: 100 },
-        { name: "English", marksObtained: 78, maxMarks: 100 },
-        { name: "Science", marksObtained: 82, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 80, maxMarks: 100 },
-      ],
-    },
-    {
-      id: "STU002",
-      name: "Bob Smith",
-      class: "1st Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 92, maxMarks: 100 },
-        { name: "English", marksObtained: 88, maxMarks: 100 },
-        { name: "Science", marksObtained: 90, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 85, maxMarks: 100 },
-      ],
-    },
-    {
-      id: "STU003",
-      name: "Charlie Brown",
-      class: "1st Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 45, maxMarks: 100 },
-        { name: "English", marksObtained: 52, maxMarks: 100 },
-        { name: "Science", marksObtained: 48, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 50, maxMarks: 100 },
-      ],
-    },
-    {
-      id: "STU004",
-      name: "Diana Prince",
-      class: "1st Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 88, maxMarks: 100 },
-        { name: "English", marksObtained: 85, maxMarks: 100 },
-        { name: "Science", marksObtained: 90, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 87, maxMarks: 100 },
-      ],
-    },
-    {
-      id: "STU005",
-      name: "Ethan Hunt",
-      class: "1st Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 75, maxMarks: 100 },
-        { name: "English", marksObtained: 72, maxMarks: 100 },
-        { name: "Science", marksObtained: 78, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 74, maxMarks: 100 },
-      ],
-    },
-  ],
-  "2nd Std": [
-    {
-      id: "STU006",
-      name: "Fiona Green",
-      class: "2nd Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 95, maxMarks: 100 },
-        { name: "English", marksObtained: 92, maxMarks: 100 },
-        { name: "Science", marksObtained: 94, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 90, maxMarks: 100 },
-        { name: "Hindi", marksObtained: 88, maxMarks: 100 },
-      ],
-    },
-  ],
-  "3rd Std": [
-    {
-      id: "STU011",
-      name: "Kevin Hart",
-      class: "3rd Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 88, maxMarks: 100 },
-        { name: "English", marksObtained: 85, maxMarks: 100 },
-        { name: "Science", marksObtained: 90, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 87, maxMarks: 100 },
-        { name: "Hindi", marksObtained: 82, maxMarks: 100 },
-        { name: "Computer Science", marksObtained: 89, maxMarks: 100 },
-      ],
-    },
-  ],
-  "4th Std": [
-    {
-      id: "STU013",
-      name: "Mike Johnson",
-      class: "4th Std",
-      subjects: [
-        { name: "Mathematics", marksObtained: 92, maxMarks: 100 },
-        { name: "English", marksObtained: 90, maxMarks: 100 },
-        { name: "Science", marksObtained: 94, maxMarks: 100 },
-        { name: "Social Studies", marksObtained: 88, maxMarks: 100 },
-        { name: "Hindi", marksObtained: 91, maxMarks: 100 },
-        { name: "Computer Science", marksObtained: 93, maxMarks: 100 },
-        { name: "Art", marksObtained: 89, maxMarks: 100 },
-      ],
-    },
-  ],
-};
+import api from "@/lib/axios";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 const Results = () => {
-  const [selectedClass, setSelectedClass] = useState("");
+  const [classes, setClasses] = useState([]);
+  const [selectedClass, setSelectedClass] = useState(null); // This will be the class object
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState({});
+  const [expandedGroups, setExpandedGroups] = useState({ lower: true, upper: false });
 
-  // Extract unique classes from results data (numerical sort)
-  const classes = Object.keys(mockResultsData).sort((a, b) => {
-    const numA = parseInt(a.match(/\d+/)?.[0] || 0);
-    const numB = parseInt(b.match(/\d+/)?.[0] || 0);
-    return numA - numB;
-  });
+  const [results, setResults] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [loadingResults, setLoadingResults] = useState(false);
 
-  // Group classes: 1st-5th Std and 6th-10th Std
-  const lowerClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
+  // Fetch classes on mount
+  useEffect(() => {
+    const fetchClasses = async () => {
+      try {
+        setLoadingClasses(true);
+        const response = await api.get("/admin/classes");
+        if (response.data.success) {
+          setClasses(response.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching classes:", error);
+        toast.error("Failed to load classes");
+      } finally {
+        setLoadingClasses(false);
+      }
+    };
+    fetchClasses();
+  }, []);
+
+  // Sort and group classes
+  const sortedClasses = useMemo(() => {
+    return [...classes].sort((a, b) => {
+      const numA = parseInt(a.name.match(/\d+/)?.[0] || 0);
+      const numB = parseInt(b.name.match(/\d+/)?.[0] || 0);
+      return numA - numB;
+    });
+  }, [classes]);
+
+  const lowerClasses = sortedClasses.filter(cls => {
+    const num = parseInt(cls.name.match(/\d+/)?.[0] || 0);
     return num >= 1 && num <= 5;
   });
-  const upperClasses = classes.filter(cls => {
-    const num = parseInt(cls.match(/\d+/)?.[0] || 0);
+  const upperClasses = sortedClasses.filter(cls => {
+    const num = parseInt(cls.name.match(/\d+/)?.[0] || 0);
     return num >= 6;
   });
 
-  // Toggle group expansion
+  // Fetch results when class is selected
+  const fetchResults = async (classObj) => {
+    try {
+      setLoadingResults(true);
+      const response = await api.get(`/admin/results/class/${classObj._id}`);
+      if (response.data.success) {
+        setResults(response.data.students);
+        setSummary(response.data.summary);
+      }
+    } catch (error) {
+      console.error("Error fetching results:", error);
+      toast.error("Failed to load results for " + classObj.name);
+    } finally {
+      setLoadingResults(false);
+    }
+  };
+
+  const handleClassSelect = (cls) => {
+    setSelectedClass(cls);
+    fetchResults(cls);
+  };
+
   const toggleGroup = (group) => {
     setExpandedGroups(prev => ({
       ...prev,
@@ -167,128 +112,114 @@ const Results = () => {
     }));
   };
 
-  const currentClassData = useMemo(() => {
-    if (!selectedClass) return [];
-    return mockResultsData[selectedClass] || [];
-  }, [selectedClass]);
-
-  const calculateTotalPercentage = (student) => {
-    const totalMarks = student.subjects.reduce((sum, sub) => sum + sub.marksObtained, 0);
-    const maxTotalMarks = student.subjects.reduce((sum, sub) => sum + sub.maxMarks, 0);
-    return maxTotalMarks > 0 ? (totalMarks / maxTotalMarks * 100).toFixed(1) : "0.0";
-  };
-
-  const isPassed = (student) => {
-    const percentage = parseFloat(calculateTotalPercentage(student));
-    return percentage >= 40;
-  };
-
-  const summaryStats = useMemo(() => {
-    if (!currentClassData.length) {
-      return { totalStudents: 0, passedStudents: 0, passPercentage: "0.0" };
-    }
-    const totalStudents = currentClassData.length;
-    const passedStudents = currentClassData.filter(student => isPassed(student)).length;
-    const passPercentage = totalStudents > 0 ? ((passedStudents / totalStudents) * 100).toFixed(1) : "0.0";
-    return { totalStudents, passedStudents, passPercentage };
-  }, [currentClassData]);
-
   const handleRowClick = (student) => {
+    // Note: Detail view might need a separate API if needed, 
+    // for now we only have general summary from this API.
+    // If the requirement said "subject-wise", we'd need more.
+    // Given the prompt only mentioned "totalPercentage" and "result",
+    // and the original mock had subjects, I'll check if I should fetch student details.
     setSelectedStudent(student);
     setIsDialogOpen(true);
   };
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="space-y-4 md:space-y-6 p-4 md:p-6 bg-background">
       {/* Header - Responsive */}
       <div className="mb-4 md:mb-6">
-        <h2 className="text-xl sm:text-2xl font-semibold mb-1 sm:mb-2 text-foreground">Results</h2>
+        <h2 className="text-xl sm:text-2xl font-bold mb-1 sm:mb-2 text-foreground flex items-center gap-2">
+          <TrendingUp className="w-6 h-6 text-primary" />
+          Class-wise Examination Results
+        </h2>
         <p className="text-sm sm:text-base text-muted-foreground">
-          View and analyze student examination results by class
+          Analyze real-time student performance and pass statistics by grade level.
         </p>
       </div>
 
-      <Card className="p-4 sm:p-5 md:p-6">
+      <Card className="p-4 sm:p-5 md:p-6 border-none shadow-sm bg-card/50 backdrop-blur-sm">
         {/* Class Selector - Responsive */}
-        <div className="mb-4 sm:mb-5 md:mb-6">
-          <Label htmlFor="classSelect" className="text-foreground mb-2 block text-sm">
-            Select Class
+        <div className="mb-6">
+          <Label htmlFor="classSelect" className="text-foreground mb-2 block text-sm font-semibold">
+            Select Class Grade
           </Label>
-          
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 id="classSelect"
-                className="bg-background border border-border text-foreground w-full sm:w-auto sm:min-w-[280px] md:min-w-[300px] h-10 sm:h-12 px-3 py-2 rounded-md flex items-center justify-between text-sm"
+                disabled={loadingClasses}
+                className="bg-background border border-border text-foreground w-full sm:w-auto sm:min-w-[280px] md:min-w-[320px] h-10 sm:h-12 px-4 py-2 rounded-lg flex items-center justify-between text-sm hover:border-primary/50 transition-all disabled:opacity-50 shadow-sm"
               >
-                <span className="truncate">{selectedClass || "Choose a class"}</span>
-                <ChevronDown className="w-4 h-4 flex-shrink-0 ml-2" />
+                <span className="truncate">
+                  {loadingClasses ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                      Discovering Classes...
+                    </span>
+                  ) : (
+                    selectedClass?.name || "Choose a grade level"
+                  )}
+                </span>
+                <ChevronDown className="w-4 h-4 text-muted-foreground ml-2" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent 
-              align="start" 
-              className="w-[var(--radix-dropdown-menu-trigger-width)] sm:w-[280px] md:w-[300px] max-h-80 overflow-y-auto p-1"
+            <DropdownMenuContent
+              align="start"
+              className="w-[var(--radix-dropdown-menu-trigger-width)] sm:w-[280px] md:w-[320px] max-h-80 overflow-y-auto p-2"
             >
-              {/* Classes 1st-5th Std GROUP */}
               <div className="py-1">
-                <DropdownMenuItem 
-                  className="cursor-pointer p-2 hover:bg-accent text-sm"
+                <DropdownMenuItem
+                  className="cursor-pointer p-2 hover:bg-primary/5 rounded-md text-sm mb-1"
                   onClick={() => toggleGroup('lower')}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  <span className="flex items-center justify-between w-full font-medium">
-                    <span>Classes 1st-5th Std</span>
-                    <ChevronDown 
-                      className={`w-4 h-4 transition-transform ${
-                        expandedGroups.lower ? 'rotate-180' : ''
-                      }`}
-                    />
+                  <span className="flex items-center justify-between w-full font-bold text-primary/80">
+                    <span>Lower Primary (1st-5th)</span>
+                    <ChevronDown className={`w-4 h-4 transition-transform ${expandedGroups.lower ? 'rotate-180' : ''}`} />
                   </span>
                 </DropdownMenuItem>
-                {expandedGroups.lower && lowerClasses.length > 0 && (
-                  <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
-                    {lowerClasses.map((cls) => (
+                {expandedGroups.lower && (
+                  <div className="pl-2 space-y-1 animate-in slide-in-from-top-2 duration-200">
+                    {lowerClasses.length > 0 ? lowerClasses.map((cls) => (
                       <DropdownMenuItem
-                        key={cls}
-                        className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                        onClick={() => setSelectedClass(cls)}
+                        key={cls._id}
+                        className="cursor-pointer p-2 pl-4 rounded-md hover:bg-primary/10 text-sm"
+                        onClick={() => handleClassSelect(cls)}
                       >
-                        {cls}
+                        {cls.name}
                       </DropdownMenuItem>
-                    ))}
+                    )) : (
+                      <div className="p-2 text-[10px] text-muted-foreground italic pl-4">No data</div>
+                    )}
                   </div>
                 )}
               </div>
-              
-              <DropdownMenuSeparator />
-              
-              {/* Classes 6th-10th Std GROUP */}
+
+              <DropdownMenuSeparator className="my-2" />
+
               <div className="py-1">
-                <DropdownMenuItem 
-                  className="cursor-pointer p-2 hover:bg-accent text-sm"
+                <DropdownMenuItem
+                  className="cursor-pointer p-2 hover:bg-primary/5 rounded-md text-sm mb-1"
                   onClick={() => toggleGroup('upper')}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  <span className="flex items-center justify-between w-full font-medium">
-                    <span>Classes 6th-10th Std</span>
-                    <ChevronDown 
-                      className={`w-4 h-4 transition-transform ${
-                        expandedGroups.upper ? 'rotate-180' : ''
-                      }`}
-                    />
+                  <span className="flex items-center justify-between w-full font-bold text-primary/80">
+                    <span>Middle & University (6th+)</span>
+                    <ChevronDown className={`w-4 h-4 transition-transform ${expandedGroups.upper ? 'rotate-180' : ''}`} />
                   </span>
                 </DropdownMenuItem>
-                {expandedGroups.upper && upperClasses.length > 0 && (
-                  <div className="pl-4 sm:pl-6 space-y-0.5 animate-in slide-in-from-top-2 duration-200">
-                    {upperClasses.map((cls) => (
+                {expandedGroups.upper && (
+                  <div className="pl-2 space-y-1 animate-in slide-in-from-top-2 duration-200">
+                    {upperClasses.length > 0 ? upperClasses.map((cls) => (
                       <DropdownMenuItem
-                        key={cls}
-                        className="cursor-pointer p-1 pl-3 -mx-1 hover:bg-accent text-sm"
-                        onClick={() => setSelectedClass(cls)}
+                        key={cls._id}
+                        className="cursor-pointer p-2 pl-4 rounded-md hover:bg-primary/10 text-sm"
+                        onClick={() => handleClassSelect(cls)}
                       >
-                        {cls}
+                        {cls.name}
                       </DropdownMenuItem>
-                    ))}
+                    )) : (
+                      <div className="p-2 text-[10px] text-muted-foreground italic pl-4">No data</div>
+                    )}
                   </div>
                 )}
               </div>
@@ -296,47 +227,49 @@ const Results = () => {
           </DropdownMenu>
         </div>
 
+        {/* Global Loading for Results */}
+        {loadingResults && (
+          <div className="flex flex-col items-center justify-center py-20 gap-3">
+            <Loader2 className="w-12 h-12 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground animate-pulse font-medium">Computing performance statistics...</p>
+          </div>
+        )}
+
         {/* Summary Stats Cards - Responsive Grid */}
-        {selectedClass && currentClassData.length > 0 && (
-          <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-4 sm:mb-5 md:mb-6">
-            <Card className="p-3 sm:p-4 hover:shadow-lg transition-shadow">
+        {!loadingResults && selectedClass && summary && (
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+            <Card className="p-4 sm:p-6 hover:shadow-md transition-all border-l-4 border-l-primary bg-primary/5">
               <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm text-muted-foreground mb-1 truncate">Total Students</p>
-                  <p className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {summaryStats.totalStudents}
-                  </p>
+                <div>
+                  <p className="text-xs font-semibold text-primary/70 uppercase tracking-widest mb-1">Students</p>
+                  <p className="text-3xl font-black text-foreground">{summary.totalStudents}</p>
                 </div>
-                <div className="p-2.5 sm:p-3 rounded-lg bg-muted text-primary flex-shrink-0 ml-3">
-                  <Users className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="p-3 rounded-xl bg-primary/10 text-primary">
+                  <Users className="w-6 h-6" />
                 </div>
               </div>
             </Card>
 
-            <Card className="p-3 sm:p-4 hover:shadow-lg transition-shadow">
+            <Card className="p-4 sm:p-6 hover:shadow-md transition-all border-l-4 border-l-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10">
               <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm text-muted-foreground mb-1 truncate">Passed Students</p>
-                  <p className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {summaryStats.passedStudents}
-                  </p>
+                <div>
+                  <p className="text-xs font-semibold text-emerald-600/70 uppercase tracking-widest mb-1">Passed</p>
+                  <p className="text-3xl font-black text-foreground">{summary.passedStudents}</p>
                 </div>
-                <div className="p-2.5 sm:p-3 rounded-lg bg-muted text-green-600 flex-shrink-0 ml-3">
-                  <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="p-3 rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-800/30">
+                  <CheckCircle2 className="w-6 h-6" />
                 </div>
               </div>
             </Card>
 
-            <Card className="p-3 sm:p-4 hover:shadow-lg transition-shadow sm:col-span-2 lg:col-span-1">
+            <Card className="p-4 sm:p-6 hover:shadow-md transition-all border-l-4 border-l-blue-500 bg-blue-50/50 dark:bg-blue-900/10 sm:col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs sm:text-sm text-muted-foreground mb-1 truncate">Pass Percentage</p>
-                  <p className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {summaryStats.passPercentage}%
-                  </p>
+                <div>
+                  <p className="text-xs font-semibold text-blue-600/70 uppercase tracking-widest mb-1">Success Rate</p>
+                  <p className="text-3xl font-black text-foreground">{summary.passPercentage}%</p>
                 </div>
-                <div className="p-2.5 sm:p-3 rounded-lg bg-muted text-blue-600 flex-shrink-0 ml-3">
-                  <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="p-3 rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-800/30">
+                  <TrendingUp className="w-6 h-6" />
                 </div>
               </div>
             </Card>
@@ -344,43 +277,43 @@ const Results = () => {
         )}
 
         {/* Results Table - Responsive */}
-        {selectedClass && currentClassData.length > 0 ? (
-          <>
-            <div className="rounded-md border border-border overflow-hidden">
+        {!loadingResults && selectedClass && results.length > 0 ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-primary/10 overflow-hidden shadow-sm bg-background/50">
               <div className="overflow-x-auto">
-                <Table className="min-w-[600px]">
+                <Table className="min-w-[700px]">
                   <TableHeader>
-                    <TableRow className="bg-muted">
-                      <TableHead className="text-foreground text-xs sm:text-sm">Student ID</TableHead>
-                      <TableHead className="text-foreground text-xs sm:text-sm">Name</TableHead>
-                      <TableHead className="text-foreground text-xs sm:text-sm">Class</TableHead>
-                      <TableHead className="text-foreground text-xs sm:text-sm">Total</TableHead>
-                      <TableHead className="text-center text-foreground text-xs sm:text-sm">Result</TableHead>
+                    <TableRow className="bg-primary/5 hover:bg-primary/5 border-primary/10">
+                      <TableHead className="font-bold text-primary uppercase text-[10px] tracking-wider py-4">Student ID</TableHead>
+                      <TableHead className="font-bold text-primary uppercase text-[10px] tracking-wider py-4">Full Name</TableHead>
+                      <TableHead className="font-bold text-primary uppercase text-[10px] tracking-wider py-4">Class Level</TableHead>
+                      <TableHead className="font-bold text-primary uppercase text-[10px] tracking-wider py-4">Total Marks %</TableHead>
+                      <TableHead className="text-center font-bold text-primary uppercase text-[10px] tracking-wider py-4">Final Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {currentClassData.map((student) => {
-                      const totalPercentage = calculateTotalPercentage(student);
-                      const passed = isPassed(student);
+                    {results.map((student) => {
+                      const passed = student.result === "Pass";
                       return (
                         <TableRow
-                          key={student.id}
-                          className="cursor-pointer hover:bg-muted/50 transition-colors"
+                          key={student.studentId}
+                          className="cursor-pointer hover:bg-primary/5 transition-colors group border-primary/5"
                           onClick={() => handleRowClick(student)}
                         >
-                          <TableCell className="text-foreground text-xs sm:text-sm">{student.id}</TableCell>
-                          <TableCell className="text-foreground font-medium text-xs sm:text-sm">{student.name}</TableCell>
-                          <TableCell className="text-foreground text-xs sm:text-sm">{student.class}</TableCell>
-                          <TableCell className="text-foreground text-xs sm:text-sm">{totalPercentage}%</TableCell>
+                          <TableCell className="font-mono text-xs font-bold text-primary/70">{student.studentId}</TableCell>
+                          <TableCell className="font-semibold text-foreground group-hover:text-primary transition-colors text-sm">{student.name}</TableCell>
+                          <TableCell className="text-muted-foreground text-xs">{student.class}</TableCell>
+                          <TableCell className="font-black text-foreground text-sm">{student.totalPercentage}%</TableCell>
                           <TableCell className="text-center">
                             <Badge
-                              className={`text-xs ${
-                                passed
-                                  ? "bg-green-100 text-green-700 hover:bg-green-100 border-green-200 dark:bg-green-900/30 dark:text-green-400"
-                                  : "bg-red-100 text-red-700 hover:bg-red-100 border-red-200 dark:bg-red-900/30 dark:text-red-400"
-                              }`}
+                              className={`text-[10px] font-bold px-3 py-1 rounded-full border shadow-sm ${passed
+                                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                : student.result === "N/A"
+                                  ? "bg-gray-500/10 text-gray-500 border-gray-500/20"
+                                  : "bg-rose-500/10 text-rose-600 border-rose-500/20"
+                                }`}
                             >
-                              {passed ? "Pass" : "Fail"}
+                              {student.result}
                             </Badge>
                           </TableCell>
                         </TableRow>
@@ -390,105 +323,103 @@ const Results = () => {
                 </Table>
               </div>
             </div>
-            
-            {/* Mobile Scroll Hint */}
-            <p className="text-xs text-muted-foreground mt-2 text-center sm:hidden">
-              ← Swipe to see more →
+            <p className="text-xs text-center text-muted-foreground italic">
+              Click on any row to view performance visualization.
             </p>
-          </>
-        ) : selectedClass ? (
-          <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
-            No results available for {selectedClass}.
           </div>
-        ) : (
-          <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
-            Please select a class to view results.
+        ) : !loadingResults && selectedClass ? (
+          <div className="text-center py-24 border-2 border-dashed rounded-2xl bg-muted/20 border-primary/10">
+            <XCircle className="w-16 h-16 text-muted-foreground/20 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-muted-foreground">No Published Results</h3>
+            <p className="text-sm text-muted-foreground/60 mt-2 max-w-sm mx-auto">
+              We couldn't find any published examination results for <span className="text-primary font-bold">{selectedClass.name}</span>. Results appear here once teachers finalize scores.
+            </p>
+          </div>
+        ) : !loadingResults && (
+          <div className="text-center py-24 border-2 border-dashed rounded-2xl bg-primary/5 border-primary/10">
+            <TrendingUp className="w-16 h-16 text-primary/20 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-foreground/80">Select Grade Level</h3>
+            <p className="text-sm text-muted-foreground/70 mt-2">
+              Please choose a class grade from the dropdown menu above to analyze student performance metrics.
+            </p>
           </div>
         )}
       </Card>
 
       {/* Student Detail Dialog - Responsive */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="w-[95vw] max-w-2xl max-h-[80vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base sm:text-lg md:text-xl font-semibold">
-              Subject-wise Marks - {selectedStudent?.name}
-            </DialogTitle>
-          </DialogHeader>
-          
-          {selectedStudent && (
-            <>
-              <div className="mt-3 sm:mt-4">
-                {/* Student Info - Responsive */}
-                <div className="mb-3 sm:mb-4 text-xs sm:text-sm text-muted-foreground space-y-1">
-                  <p>
-                    <span className="font-medium">Student ID:</span> {selectedStudent.id}
-                  </p>
-                  <p>
-                    <span className="font-medium">Class:</span> {selectedStudent.class}
-                  </p>
-                </div>
+        <DialogContent className="w-[95vw] max-w-lg p-0 border-none shadow-2xl bg-card overflow-visible">
+          <div className="bg-primary/5 p-6 border-b border-primary/10 rounded-t-lg">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-black text-foreground">
+                Performance Scorecard
+              </DialogTitle>
+              <p className="text-sm text-muted-foreground font-medium">
+                Analysis for <span className="text-primary font-bold">{selectedStudent?.name}</span>
+              </p>
+            </DialogHeader>
+          </div>
 
-                {/* Subject Marks Table - Responsive */}
-                <div className="rounded-md border border-border overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <Table className="min-w-[500px]">
-                      <TableHeader>
-                        <TableRow className="bg-muted">
-                          <TableHead className="text-foreground text-xs sm:text-sm">Subject</TableHead>
-                          <TableHead className="text-foreground text-xs sm:text-sm">Marks</TableHead>
-                          <TableHead className="text-foreground text-xs sm:text-sm">Max</TableHead>
-                          <TableHead className="text-foreground text-xs sm:text-sm">%</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedStudent.subjects.map((subject, index) => {
-                          const percentage = (subject.marksObtained / subject.maxMarks * 100).toFixed(1);
-                          return (
-                            <TableRow key={index}>
-                              <TableCell className="text-foreground font-medium text-xs sm:text-sm">
-                                {subject.name}
-                              </TableCell>
-                              <TableCell className="text-foreground text-xs sm:text-sm">{subject.marksObtained}</TableCell>
-                              <TableCell className="text-foreground text-xs sm:text-sm">{subject.maxMarks}</TableCell>
-                              <TableCell className="text-foreground text-xs sm:text-sm">{percentage}%</TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
+          <div className="p-6 sm:px-8 sm:py-8 space-y-8 overflow-y-auto max-h-[70vh]">
+            {selectedStudent && (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-muted/30 rounded-xl border border-border">
+                    <p className="text-[10px] text-primary/60 uppercase font-black tracking-widest mb-1">Student ID</p>
+                    <p className="text-sm font-bold text-foreground">{selectedStudent.studentId}</p>
+                  </div>
+                  <div className="p-4 bg-muted/30 rounded-xl border border-border">
+                    <p className="text-[10px] text-primary/60 uppercase font-black tracking-widest mb-1">Grade Level</p>
+                    <p className="text-sm font-bold text-foreground">{selectedStudent.class}</p>
                   </div>
                 </div>
 
-                {/* Mobile Scroll Hint */}
-                <p className="text-xs text-muted-foreground mt-2 text-center sm:hidden">
-                  ← Swipe to see more →
-                </p>
-
-                {/* Summary Box - Responsive */}
-                <div className="mt-3 sm:mt-4 p-3 sm:p-4 bg-muted rounded-md">
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium text-foreground text-sm sm:text-base">Total Percentage:</span>
-                    <span className="text-base sm:text-lg font-bold text-foreground">
-                      {calculateTotalPercentage(selectedStudent)}%
-                    </span>
+                <div className="flex flex-col items-center justify-center py-10 bg-gradient-to-b from-primary/5 to-transparent rounded-3xl border border-primary/5 overflow-visible">
+                  <div className="relative mb-8 w-full max-w-[240px] h-[240px] sm:max-w-[260px] sm:h-[260px] flex items-center justify-center overflow-visible">
+                    <svg className="w-full h-full transform -rotate-90 overflow-visible" viewBox="0 0 160 160">
+                      <circle cx="80" cy="80" r="72" stroke="currentColor" strokeWidth="12" fill="transparent" className="text-muted/20" />
+                      <circle
+                        cx="80" cy="80" r="72" stroke="currentColor" strokeWidth="12" fill="transparent"
+                        strokeDasharray={452.4}
+                        strokeDashoffset={452.4 - (452.4 * selectedStudent.totalPercentage) / 100}
+                        strokeLinecap="round"
+                        className={`transition-all duration-1000 ${selectedStudent.result === "Pass" ? "text-emerald-500" : "text-rose-500"}`}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-4xl sm:text-5xl font-black text-foreground">{selectedStudent.totalPercentage}%</span>
+                      <span className="text-[10px] sm:text-xs text-muted-foreground font-bold uppercase tracking-widest mt-1">Achievement</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center mt-2">
-                    <span className="font-medium text-foreground text-sm sm:text-base">Result:</span>
-                    <Badge
-                      className={`text-xs sm:text-sm ${
-                        isPassed(selectedStudent)
-                          ? "bg-green-100 text-green-700 hover:bg-green-100 border-green-200 dark:bg-green-900/30 dark:text-green-400"
-                          : "bg-red-100 text-red-700 hover:bg-red-100 border-red-200 dark:bg-red-900/30 dark:text-red-400"
-                      }`}
-                    >
-                      {isPassed(selectedStudent) ? "Pass" : "Fail"}
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold text-muted-foreground">Final Outcome:</span>
+                    <Badge className={`px-6 py-1.5 text-xs font-black shadow-lg uppercase tracking-wider ${selectedStudent.result === "Pass"
+                      ? "bg-emerald-500 hover:bg-emerald-600 text-white"
+                      : "bg-rose-500 hover:bg-rose-600 text-white"
+                      }`}>
+                      {selectedStudent.result}
                     </Badge>
                   </div>
                 </div>
-              </div>
-            </>
-          )}
+
+                <div className="bg-muted p-5 rounded-xl flex items-start gap-4">
+                  <TrendingUp className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                  <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed font-medium">
+                    This scorecard displays the cumulative percentage from the most recently published examination group. Subject-wise details are available in the academic records section.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="p-4 sm:px-8 bg-muted/50 flex justify-end border-t border-border">
+            <button
+              onClick={() => setIsDialogOpen(false)}
+              className="px-8 py-2.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary/90 transition-all shadow-md active:scale-95 uppercase tracking-wider"
+            >
+              Close Record
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

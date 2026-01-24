@@ -153,7 +153,6 @@ const ClassesPage = () => {
         {[
           { icon: BookOpen, label: 'Total Classes', value: classes?.length || 0 },
           { icon: Users, label: 'Total Students', value: classes?.reduce((sum, cls) => sum + (cls.totalStudents || 0), 0) || 0 },
-          { icon: TrendingUp, label: 'Avg. Attendance', value: '0%' },
           { icon: FileText, label: 'Active Assignments', value: 0 }
         ].map((stat, idx) => {
           const Icon = stat.icon;
@@ -214,11 +213,7 @@ const ClassesPage = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle size={16} className="text-blue-500" />
-                    <span className="text-sm text-gray-600">0% Attendance</span>
-                  </div>
+                <div className="flex items-center justify-end mt-4 pt-4 border-t border-gray-200">
                   <span className="px-2 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full">
                     View Students
                   </span>
@@ -246,9 +241,7 @@ const ClassesPage = () => {
           {/* Tabs */}
           <div className="flex gap-2 mb-6 border-b border-gray-200">
             {[
-              { id: 'students', icon: Users, label: 'Students' },
-              { id: 'attendance', icon: Calendar, label: 'Attendance' },
-              { id: 'performance', icon: Award, label: 'Performance' }
+              { id: 'students', icon: Users, label: 'Students' }
             ].map((tab) => {
               const Icon = tab.icon;
               return (
@@ -325,23 +318,6 @@ const ClassesPage = () => {
             </div>
           )}
 
-          {/* Attendance Tab (Placeholder for now as per instructions) */}
-          {activeTab === 'attendance' && (
-            <div className="p-10 text-center animate-fade-in">
-              <Calendar className="w-12 h-12 text-blue-200 mx-auto mb-4" />
-              <h4 className="text-lg font-semibold text-gray-800">Attendance Marking</h4>
-              <p className="text-gray-500 max-w-sm mx-auto mt-2">Attendance features are coming soon. You'll be able to mark attendance and view history here.</p>
-            </div>
-          )}
-
-          {/* Performance Tab (Placeholder for now) */}
-          {activeTab === 'performance' && (
-            <div className="p-10 text-center animate-fade-in">
-              <Award className="w-12 h-12 text-blue-200 mx-auto mb-4" />
-              <h4 className="text-lg font-semibold text-gray-800">Performance Reports</h4>
-              <p className="text-gray-500 max-w-sm mx-auto mt-2">Academic performance tracking and student analytics will be available here shortly.</p>
-            </div>
-          )}
         </div>
       )}
 
@@ -406,17 +382,6 @@ const ClassesPage = () => {
                     </div>
                   </div>
 
-                  <div className="p-5 bg-orange-50 rounded-2xl animate-fade-in-stagger" style={{ animationDelay: '100ms' }}>
-                    <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-                      <GraduationCap size={20} className="text-orange-600" />
-                      Attendance
-                    </h3>
-                    <div className="text-center mb-3">
-                      <p className="text-4xl font-bold text-orange-600">{selectedStudent.attendance.percentage}%</p>
-                      <p className="text-sm text-gray-600">Track Record</p>
-                    </div>
-                    <p className="text-xs text-gray-500 text-center">Consistent attendance helps in better academic performance.</p>
-                  </div>
                 </div>
 
                 {/* Right Column - Academic View */}

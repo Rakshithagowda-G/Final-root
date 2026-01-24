@@ -35,6 +35,11 @@ import adminManagementRoutes from './routes/admin.management.routes.js';
 import studentMeetingRoutes from './routes/student.meeting.routes.js';
 import teacherMeetingRoutes from './routes/teacher.meeting.routes.js';
 import parentMeetingRoutes from './routes/parent.meeting.routes.js';
+import publicContactRoutes from './routes/public.contact.routes.js';
+import adminResultsRoutes from './routes/admin.results.routes.js';
+import chatRoutes from './routes/chat.routes.js';
+
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,13 +80,14 @@ app.use(cors({
         'http://localhost:5173',
         'http://localhost:5174',
         'http://localhost:5175',
-        'http://localhost:5176'
+        'http://localhost:5176',
+        'http://localhost:5177'
     ],
     credentials: true
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // ============================================
 // STATIC FILE SERVING - CRITICAL FOR PDF ACCESS
@@ -185,6 +191,8 @@ app.use('/api/parent', parentRoutes); // Data routes
 app.use('/api/parent/attendance', parentAttendanceRoutes);
 app.use('/api/parent/meetings', parentMeetingRoutes);
 app.use('/api/admin', adminManagementRoutes); // Mounts /admins endpoints
+app.use('/api/public/contact', publicContactRoutes);
+
 
 app.use('/api/upload', uploadRoutes); // Generic upload (public/no-session)
 // Mount uploads under role prefixes to inherit session middleware
@@ -211,6 +219,21 @@ app.use('/api/teacher', teacherRoutes);
 app.use('/api/admin/attendance', adminAttendanceRoutes);
 app.use('/api/admin/dashboard', adminDashboardRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin', adminResultsRoutes);
+app.use('/api/chat', chatRoutes); // Global fallback
+app.use('/api/messages', chatRoutes); // Global fallback
+
+// Role-prefixed mounts (inherits role session)
+app.use('/api/student/chat', chatRoutes);
+app.use('/api/teacher/chat', chatRoutes);
+app.use('/api/admin/chat', chatRoutes);
+app.use('/api/parent/chat', chatRoutes);
+
+app.use('/api/student/messages', chatRoutes);
+app.use('/api/teacher/messages', chatRoutes);
+app.use('/api/admin/messages', chatRoutes);
+app.use('/api/parent/messages', chatRoutes);
+
 
 // Global Error Handler
 app.use((err, req, res, next) => {

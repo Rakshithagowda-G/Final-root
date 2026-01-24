@@ -13,14 +13,19 @@ export const getStudentMeetings = async (req, res) => {
             return res.status(404).json({ success: false, message: "Student record not found" });
         }
 
+        // Compute current time to filter out old meetings
+        const now = new Date();
+
         // Logic:
         // 1. Match Class
         // 2. Audience includes Students
         // 3. StartTime >= Student Admission (createdAt)
+        // 4. EndTime >= Now (Exclude completed meetings)
         const query = {
             classIds: student.classId,
             "targetAudience.students": true,
-            startTime: { $gte: student.createdAt } // CRITICAL: Admission Date Rule
+            startTime: { $gte: student.createdAt }, // Admission Date Rule
+            endTime: { $gte: now } // Only show current or future meetings
         };
 
         let meetings = await Meeting.find(query)
@@ -29,7 +34,6 @@ export const getStudentMeetings = async (req, res) => {
             .lean();
 
         // Compute Status & Format
-        const now = new Date();
         const formattedMeetings = meetings.map(m => {
             let status = 'scheduled';
             if (now > m.endTime) status = 'completed';

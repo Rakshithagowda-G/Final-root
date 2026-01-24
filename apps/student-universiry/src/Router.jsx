@@ -12,6 +12,7 @@ import ResultPage from "./pages/ResultPage";
 import ExamPage from "./pages/ExamPage";
 import { ProfilePage } from "./components/ui/profile-page";
 import BillingPage from "./pages/BillingPage";
+import MessagesPage from "./pages/MessagesPage";
 export function Router() {
   return (
     <BrowserRouter>
@@ -28,6 +29,7 @@ export function Router() {
         <Route path="/exams" element={<ExamPage />} />
         <Route path="/profile" element={<PageWithSidebar><ProfilePage /></PageWithSidebar>} />
         <Route path="/payment" element={<PageWithSidebar><BillingPage /></PageWithSidebar>} />
+        <Route path="/messages" element={<MessagesPage />} />
         {/* Add more routes here as needed */}
       </Routes>
     </BrowserRouter>

@@ -8,10 +8,10 @@ import AssignmentsPage from './teacher/components/sections/AssignmentsPage';
 import AnnouncementsPage from './teacher/components/sections/AnnouncementsPage';
 import NotesPage from './teacher/components/sections/NotesPage';
 import ExamsPage from './teacher/components/sections/ExamsPage';
-import ReportCardPage from './teacher/components/sections/ReportCardPage';
 import TimeTablePage from './teacher/components/sections/TimeTablePage';
 import ProfilePage from './teacher/components/sections/ProfilePage';
 import Meetings from './teacher/components/sections/Meetings';
+import Messages from './teacher/components/sections/Messages';
 
 
 import { useLocation } from 'react-router-dom';
@@ -30,8 +30,8 @@ export default function TeacherDashboard() {
     else if (path.includes('/notes')) setCurrentPage("Notes");
     else if (path.includes('/timetable')) setCurrentPage("Lesson planner");
     else if (path.includes('/profile')) setCurrentPage("Profile");
-    else if (path.includes('/report-card')) setCurrentPage("Report Card");
     else if (path.includes('/meetings')) setCurrentPage("Meeting");
+    else if (path.includes('/messages')) setCurrentPage("Messages");
     else setCurrentPage("Home");
   }, [location]);
 
@@ -55,14 +55,14 @@ export default function TeacherDashboard() {
         return <NotesPage />;
       case "Exams":
         return <ExamsPage />;
-      case "Report Card":
-        return <ReportCardPage />;
       case "Lesson planner":
         return <TimeTablePage />;
       case "Profile":
         return <ProfilePage />;
       case "Meeting":
         return <Meetings />;
+      case "Messages":
+        return <Messages />;
       default:
         return <HomePage />;
     }

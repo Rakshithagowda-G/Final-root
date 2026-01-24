@@ -6,10 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import FeesCard from "@/components/dashboard/FeesCard";
 import ActiveUsersChart from "@/components/dashboard/ActiveUsersChart";
 import NotificationPopup from "@/components/dashboard/NotificationPopup";
-import { Users, GraduationCap, UserCircle, Megaphone, Clock, Users as UsersIcon, ArrowRight, Loader2 } from "lucide-react";
+import { Users, GraduationCap, UserCircle, Megaphone, Clock, Users as UsersIcon, ArrowRight, Loader2, Plus, UserPlus } from "lucide-react";
 import api from "@/lib/axios";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const Dashboard = () => {
+  const { admin } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState([
     { label: "Total Students", value: 0, icon: GraduationCap, color: "text-primary" },
     { label: "Total Teachers", value: 0, icon: Users, color: "text-secondary" },
@@ -101,6 +105,27 @@ const Dashboard = () => {
           </Card>
         ))}
       </div>
+
+      {/* Quick Actions - Added back as per request */}
+      {admin?.role?.toUpperCase() === 'ADMIN' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          <Button
+            onClick={() => navigate("/add-student")}
+            className="h-16 text-lg font-bold bg-primary hover:bg-primary/90 flex items-center justify-center gap-3 rounded-2xl shadow-xl shadow-primary/20 transition-all hover:-translate-y-1 active:scale-95"
+          >
+            <UserPlus className="w-6 h-6" />
+            Add New Student
+          </Button>
+          <Button
+            onClick={() => navigate("/add-teacher")}
+            variant="secondary"
+            className="h-16 text-lg font-bold bg-secondary hover:bg-secondary/90 flex items-center justify-center gap-3 rounded-2xl shadow-xl shadow-secondary/20 transition-all hover:-translate-y-1 active:scale-95"
+          >
+            <Plus className="w-6 h-6" />
+            Add New Teacher
+          </Button>
+        </div>
+      )}
 
       {/* Fees Card + Active Users Chart - Responsive Grid */}
       <div className="grid gap-4 sm:gap-5 md:gap-6 grid-cols-1 lg:grid-cols-2 mb-6 md:mb-8">

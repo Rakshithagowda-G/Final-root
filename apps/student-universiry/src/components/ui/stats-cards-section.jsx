@@ -80,6 +80,11 @@ export const StatsCardsSection = () => {
               <h3 className="text-3xl font-bold">
                 {stat.value}
               </h3>
+              {stat.label === "Average Grade" && stat.value === "N/A" && !loading && (
+                <p className={`text-[10px] mt-1 font-medium ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
+                  Results not published yet
+                </p>
+              )}
             </div>
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.iconBg}`}>
               {loading ? (

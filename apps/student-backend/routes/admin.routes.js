@@ -3,11 +3,17 @@ import isAdmin from '../middlewares/isAdmin.js';
 import * as adminController from '../controllers/admin.controller.js';
 import * as noteController from '../controllers/note.controller.js';
 import * as examController from '../controllers/exam.controller.js';
+import * as contactController from '../controllers/contact.controller.js';
+
 
 const router = express.Router();
 
 // Protect all routes in this router with isAdmin middleware
 router.use(isAdmin);
+
+// Admin Profile
+router.get('/profile', adminController.getAdminProfile);
+router.put('/profile', adminController.updateAdminProfile);
 
 // User Management
 router.post('/users', adminController.createUser);
@@ -57,5 +63,10 @@ router.get('/results', examController.getAdminResults);
 // Library/Notes Management
 router.get('/library', noteController.getAdminNotes);
 router.delete('/notes/:noteId', noteController.deleteNoteAdmin);
+
+// Contact Request Management
+router.get('/contact-requests', contactController.getContactRequests);
+router.patch('/contact-requests/:id', contactController.updateContactStatus);
+
 
 export default router;

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import api from "@/lib/axios";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ import { toast } from "sonner";
 
 const Teachers = () => {
   const navigate = useNavigate();
+  const { admin } = useAuth();
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -72,12 +74,15 @@ const Teachers = () => {
             Browse and manage all teaching staff and their assignments
           </p>
         </div>
-        <Button asChild className="bg-primary hover:bg-primary/90 flex items-center gap-2">
-          <Link to="/add-teacher">
-            <Plus className="w-4 h-4" />
-            Add Teacher
-          </Link>
-        </Button>
+        {admin?.role?.toUpperCase() === 'ADMIN' && (
+          <Button
+            onClick={() => navigate("/add-teacher")}
+            className="w-full md:w-auto bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 h-11 px-6 rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95"
+          >
+            <Plus className="w-5 h-5" />
+            <span className="font-bold tracking-tight">Add Teacher</span>
+          </Button>
+        )}
       </div>
 
       <Card className="p-4 overflow-hidden border-none shadow-sm bg-card/50 backdrop-blur-sm">
@@ -204,7 +209,7 @@ const Teachers = () => {
           </div>
         )}
       </Card>
-    </div>
+    </div >
   );
 };
 

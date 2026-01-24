@@ -7,6 +7,7 @@ import AssignmentPage from "./pages/AssignmentPage";
 import ResultPage from "./pages/ResultPage";
 import PerformancePage from "./pages/PerformancePage";
 import { ProfilePage } from "./components/ui/profile-page";
+import MessagesPage from "./pages/MessagesPage";
 
 export function Router() {
   return (
@@ -19,6 +20,7 @@ export function Router() {
         <Route path="/assignments" element={<AssignmentPage />} />
         <Route path="/performance" element={<PerformancePage />} />
         <Route path="/profile" element={<PageWithSidebar><ProfilePage /></PageWithSidebar>} />
+        <Route path="/messages" element={<MessagesPage />} />
       </Routes>
     </BrowserRouter>
   );

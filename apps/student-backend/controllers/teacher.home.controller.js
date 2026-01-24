@@ -5,6 +5,8 @@ import Assignment from '../models/assignment.model.js';
 import Submission from '../models/submission.model.js';
 import Exam from '../models/exam.model.js';
 import Announcement from '../models/announcement.model.js';
+import Message from '../models/message.model.js';
+import User from '../models/User.js';
 
 // Helper to get formatted date YYYY-MM-DD (IST approximation)
 const getTodayStr = () => {
@@ -43,13 +45,20 @@ export const getStats = async (req, res) => {
             startTime: { $gt: new Date() }
         });
 
+        // 5. Unread Messages Count (for badge)
+        const unreadMessagesCount = await Message.countDocuments({
+            receiverId: userId,
+            read: false
+        });
+
         res.json({
             success: true,
             data: {
                 classes: classesCount,
                 sessions: todaySessions,
                 pendingReviews,
-                upcomingExams
+                upcomingExams,
+                unreadMessages: unreadMessagesCount
             }
         });
     } catch (error) {
@@ -145,6 +154,33 @@ export const getNotifications = async (req, res) => {
 
         const notifications = [];
 
+        // 1. Unread Messages
+        const unreadMessages = await Message.find({
+            receiverId: userId,
+            read: false
+        })
+            .populate('senderId', 'name role')
+            .sort({ createdAt: -1 })
+            .limit(5);
+
+        for (const msg of unreadMessages) {
+            if (msg.senderId) {
+                notifications.push({
+                    type: 'NEW_MESSAGE',
+                    id: msg._id,
+                    chatId: msg.chatId,
+                    sender: {
+                        name: msg.senderId.name || 'Unknown',
+                        role: msg.senderId.role || 'User'
+                    },
+                    messagePreview: msg.message.substring(0, 40) + (msg.message.length > 40 ? '...' : ''),
+                    date: msg.createdAt,
+                    read: false
+                });
+            }
+        }
+
+        // 2. Late Submissions
         const assignments = await Assignment.find({ teacherId }).select('_id title');
         const assignmentIds = assignments.map(a => a._id);
 
@@ -154,17 +190,21 @@ export const getNotifications = async (req, res) => {
         }).populate('studentId', 'name').populate('assignmentId', 'title').limit(5).sort({ updatedAt: -1 });
 
         for (const sub of lateSubmissions) {
-            notifications.push({
-                type: 'LATE_SUBMISSION',
-                message: `${sub.studentId.name} submitted ${sub.assignmentId.title} late`,
-                date: sub.updatedAt
-            });
+            if (sub.studentId && sub.assignmentId) {
+                notifications.push({
+                    type: 'LATE_SUBMISSION',
+                    message: `${sub.studentId.name} submitted ${sub.assignmentId.title} late`,
+                    date: sub.updatedAt,
+                    read: true
+                });
+            }
         }
 
-        // Add more notification types if needed (e.g. Exam created by Admin assigned to this teacher?)
-        // For now just late submissions.
+        // Sort by date and limit to 5
+        notifications.sort((a, b) => new Date(b.date) - new Date(a.date));
+        const finalNotifications = notifications.slice(0, 5);
 
-        res.json({ success: true, data: notifications });
+        res.json({ success: true, data: finalNotifications });
     } catch (error) {
         console.error("Notifications Error:", error);
         res.status(500).json({ success: false, message: "Failed to fetch notifications" });

@@ -400,7 +400,7 @@ const LoginRegister = () => {
         // Success animation or slight delay before redirect
         setTimeout(() => {
           if (data.role === "STUDENT") {
-            window.location.href = "http://localhost:5173";
+            window.location.href = "http://localhost:5174";
           } else {
             // For other roles, use existing logic if needed, 
             // but requirements mostly focused on Student for now
@@ -421,10 +421,10 @@ const LoginRegister = () => {
   // Function to redirect to the appropriate application based on role
   const redirectToRoleApp = () => {
     const roleRedirects = {
-      Student: "http://localhost:5173",    // 5th_grade
-      Admin: "http://localhost:5174",      // ADMIN-DB
-      Teacher: "http://localhost:5175",    // schoolManagementFrontend
-      Parent: "http://localhost:5176"      // Parent
+      Student: "http://localhost:5174",    // 5th_grade
+      Admin: "http://localhost:5175",      // ADMIN-DB
+      Teacher: "http://localhost:5176",    // schoolManagementFrontend
+      Parent: "http://localhost:5177"      // Parent
     };
 
     const redirectUrl = roleRedirects[selectedRole];

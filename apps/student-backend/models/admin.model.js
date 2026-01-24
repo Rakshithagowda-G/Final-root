@@ -17,6 +17,14 @@ const adminSchema = new mongoose.Schema(
             required: true,
             trim: true,
         },
+        phone: {
+            type: String,
+            trim: true,
+        },
+        profileImage: {
+            type: String,
+            trim: true,
+        },
         isSuperAdmin: {
             type: Boolean,
             default: false,

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar";
-import { LayoutDashboard, UserCog, LogOut, ClipboardCheck, Trophy, BarChart3, CreditCard } from "lucide-react";
+import { LayoutDashboard, UserCog, LogOut, ClipboardCheck, Trophy, BarChart3, CreditCard, MessageSquare } from "lucide-react";
 import { motion } from "framer-motion";
 import { DashboardNavbar } from "@/components/ui/dashboard-navbar";
 import { ProfilePage } from "@/components/ui/profile-page";
@@ -55,6 +55,13 @@ export function SidebarDemo() {
       href: "#",
       icon: (
         <UserCog className="text-white h-5 w-5 flex-shrink-0" />
+      ),
+    },
+    {
+      label: "Messages",
+      href: "/messages",
+      icon: (
+        <MessageSquare className="text-white h-5 w-5 flex-shrink-0" />
       ),
     },
     {

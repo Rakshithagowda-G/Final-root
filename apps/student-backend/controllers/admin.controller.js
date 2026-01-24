@@ -9,6 +9,7 @@ import TeacherClassMap from '../models/teacherClassMap.model.js';
 import StudentProfile from '../models/studentProfile.model.js';
 import Announcement from '../models/announcement.model.js';
 import Timetable from '../models/timetable.model.js';
+import Admin from '../models/admin.model.js';
 
 
 /**
@@ -73,6 +74,88 @@ export const getUsers = async (req, res) => {
         res.status(500).json({
             success: false,
             message: error.message || "Internal Server Error"
+        });
+    }
+};
+
+/**
+ * Get Logged-in Admin Profile
+ */
+export const getAdminProfile = async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const admin = await Admin.findOne({ userId });
+
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: "Admin profile not found"
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: {
+                name: admin.name,
+                email: admin.email,
+                phone: admin.phone || "",
+                profileImage: admin.profileImage || null,
+                role: "ADMIN",
+                createdAt: admin.createdAt
+            }
+        });
+    } catch (error) {
+        console.error("Error in getAdminProfile:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
+        });
+    }
+};
+
+/**
+ * Update Admin Profile
+ */
+export const updateAdminProfile = async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const { name, phone, profileImage } = req.body;
+
+        const admin = await Admin.findOne({ userId });
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: "Admin profile not found"
+            });
+        }
+
+        if (name) admin.name = name;
+        if (phone) admin.phone = phone;
+        if (profileImage !== undefined) admin.profileImage = profileImage;
+
+        await admin.save();
+
+        // Also update name in User model if changed
+        if (name) {
+            await User.findByIdAndUpdate(userId, { name });
+        }
+
+        res.status(200).json({
+            success: true,
+            message: "Profile updated successfully",
+            data: {
+                name: admin.name,
+                email: admin.email,
+                phone: admin.phone,
+                profileImage: admin.profileImage,
+                role: "ADMIN"
+            }
+        });
+    } catch (error) {
+        console.error("Error in updateAdminProfile:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
         });
     }
 };

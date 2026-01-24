@@ -29,7 +29,7 @@ async function createSuperAdmin() {
             // If we want to reset password:
             // user.passwordHash = password;
             // await user.save();
-            // console.log('Password updated.');
+             // console.log('Password updated.');
         } else {
             console.log('Creating new Super Admin User...');
             user = await User.create({

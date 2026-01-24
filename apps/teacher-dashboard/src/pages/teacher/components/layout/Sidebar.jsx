@@ -2,7 +2,7 @@
 import React from 'react';
 import {
   LayoutDashboard, Users, ClipboardCheck, BookCopy, FileEdit, FileText,
-  Calendar, Briefcase, Video, Megaphone
+  Calendar, Briefcase, Video, Megaphone, MessageSquare
 } from 'lucide-react';
 
 const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen }) => {
@@ -16,8 +16,8 @@ const Sidebar = ({ currentPage, setCurrentPage, isSidebarOpen, setIsSidebarOpen 
     { name: "Announcements", icon: Megaphone },
     { name: "Notes", icon: BookCopy },
     { name: "Exams", icon: FileEdit },
-    { name: "Report Card", icon: FileText },
     { name: "Lesson planner", icon: Calendar },
+    { name: "Messages", icon: MessageSquare },
     { name: "Meeting", icon: Video }
   ];
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSidebar } from "@/contexts/SidebarContext";
 import { useProfile } from "@/contexts/ProfileContext";
-import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu, Calendar, FileEdit, Shield } from "lucide-react";
+import { LayoutDashboard, Mail, Users, GraduationCap, UserCircle, Layers, CheckSquare, BookOpen, Megaphone, Award, X, Menu, Calendar, FileEdit, Shield, MessageSquare } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
@@ -57,7 +57,8 @@ const Sidebar = () => {
 
   const menuItems = [
     { icon: LayoutDashboard, label: "Dashboard", path: "/" },
-    { icon: Mail, label: "Requests", path: "/requests" },
+    { icon: MessageSquare, label: "Messages", path: "/messages" },
+    { icon: Mail, label: "Contact Requests", path: "/contact-requests" },
     { icon: Users, label: "Teachers", path: "/teachers" },
     { icon: GraduationCap, label: "Students", path: "/admin/students" },
     { icon: UserCircle, label: "Parents", path: "/parents" },

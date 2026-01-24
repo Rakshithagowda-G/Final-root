@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 
 const Topbar = () => {
   const location = useLocation();
-  const { profileDialogOpen, setProfileDialogOpen, profileData, setProfileData } = useProfile();
+  const { profileDialogOpen, setProfileDialogOpen, profileData, updateProfile, loading: profileLoading } = useProfile();
   const { logout } = useAuth();
   const segments = location.pathname.split("/").filter(Boolean);
 
@@ -137,11 +137,11 @@ const Topbar = () => {
     }
   };
 
-  const handleProfileUpdate = () => {
-    setProfileData(tempProfileData);
-    setProfileImagePreview(tempProfileData.profilePicture);
-    alert("Profile updated successfully!");
-    setEditMode(false);
+  const handleProfileUpdate = async () => {
+    const success = await updateProfile(tempProfileData);
+    if (success) {
+      setEditMode(false);
+    }
   };
 
   const handleProfileEdit = () => {
@@ -356,8 +356,8 @@ const Topbar = () => {
               <div
                 key={notification.id}
                 className={`p-3 md:p-4 rounded-lg md:rounded-xl border transition-all hover:shadow-md cursor-pointer ${notification.unread
-                    ? 'bg-primary/5 border-primary/20 hover:bg-primary/10'
-                    : 'bg-background border-border hover:bg-muted'
+                  ? 'bg-primary/5 border-primary/20 hover:bg-primary/10'
+                  : 'bg-background border-border hover:bg-muted'
                   }`}
               >
                 <div className="flex items-start gap-3 md:gap-4">
@@ -454,14 +454,9 @@ const Topbar = () => {
               <label className="text-xs md:text-sm font-medium text-muted-foreground mb-2 block">
                 Email
               </label>
-              {editMode ? (
-                <Input
-                  value={tempProfileData.email}
-                  onChange={(e) => setTempProfileData({ ...tempProfileData, email: e.target.value })}
-                  type="email"
-                />
-              ) : (
-                <p className="text-base md:text-lg text-foreground break-all">{profileData.email}</p>
+              <p className="text-base md:text-lg text-foreground break-all">{profileData.email}</p>
+              {editMode && (
+                <p className="text-[10px] text-muted-foreground mt-1 italic">Email cannot be changed</p>
               )}
             </div>
 
@@ -546,13 +541,13 @@ const Topbar = () => {
                   onClick={handleProfileUpdate}
                   className="w-full sm:flex-1"
                   disabled={
-                    tempProfileData.name === profileData.name &&
-                    tempProfileData.email === profileData.email &&
-                    tempProfileData.phone === profileData.phone &&
-                    tempProfileData.profilePicture === profileData.profilePicture
+                    profileLoading ||
+                    (tempProfileData.name === profileData.name &&
+                      tempProfileData.phone === profileData.phone &&
+                      tempProfileData.profilePicture === profileData.profilePicture)
                   }
                 >
-                  Save Changes
+                  {profileLoading ? "Saving..." : "Save Changes"}
                 </Button>
               </>
             )}

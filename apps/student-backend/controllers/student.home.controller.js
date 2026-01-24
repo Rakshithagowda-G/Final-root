@@ -293,7 +293,7 @@ export const getHomeSummary = async (req, res) => {
         const student = await getAuthenticatedStudent(req);
         if (!student) return res.status(200).json({ attendancePercentage: 0, assignmentsCompleted: 0, averageGrade: "N/A", pendingTasks: 0 });
 
-        const [attendanceStats, assignmentsCompleted, totalAssignments, latestResult] = await Promise.all([
+        const [attendanceStats, assignmentsCompleted, totalAssignments, publishedExams] = await Promise.all([
             Attendance.aggregate([
                 {
                     $match: {
@@ -305,20 +305,38 @@ export const getHomeSummary = async (req, res) => {
             ]),
             Submission.countDocuments({ studentId: student._id, status: { $in: ["Submitted", "Approved", "Graded", "Reviewed"] } }),
             Assignment.countDocuments({ classId: student.classId, createdAt: { $gte: student.createdAt } }),
-            ResultSnapshot.findOne({ studentId: student.studentId, createdAt: { $gte: student.createdAt } }).sort({ createdAt: -1 })
+            Exam.find({
+                classId: student.classId,
+                status: 'Results Published',
+                startTime: { $gte: student.createdAt }
+            })
         ]);
 
         const stats = attendanceStats[0] || { attended: 0, total: 0 };
         const attendancePercentage = stats.total > 0 ? (stats.attended / stats.total) * 100 : 0;
         const pendingTasks = Math.max(0, totalAssignments - assignmentsCompleted);
 
+        // Calculate Average Grade - match Result Page logic (Latest Unit Test)
+        let averageGrade = "N/A";
+        try {
+            const { calculateStudentResults } = await import('../utils/resultHelper.js');
+            const latestResultData = await calculateStudentResults(student._id);
+            if (latestResultData && latestResultData.grade) {
+                averageGrade = latestResultData.grade;
+            }
+        } catch (helperError) {
+            console.error("Error using resultHelper in summary:", helperError);
+            // Fallback to "N/A"
+        }
+
         res.status(200).json({
             attendancePercentage: Math.round(attendancePercentage * 10) / 10,
             assignmentsCompleted: assignmentsCompleted || 0,
-            averageGrade: latestResult?.percentage ? `${latestResult.percentage}%` : "N/A",
+            averageGrade: averageGrade,
             pendingTasks: pendingTasks
         });
     } catch (error) {
+        console.error("Error in getHomeSummary:", error);
         res.status(200).json({ attendancePercentage: 0, assignmentsCompleted: 0, averageGrade: "N/A", pendingTasks: 0 });
     }
 };

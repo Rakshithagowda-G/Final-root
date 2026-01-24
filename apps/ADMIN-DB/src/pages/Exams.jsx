@@ -285,23 +285,25 @@ const Exams = () => {
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
+                            <div className="space-y-2 relative">
                                 <Label htmlFor="startTime">Start Time *</Label>
                                 <Input
                                     id="startTime"
                                     name="startTime"
                                     type="datetime-local"
+                                    className="h-11"
                                     value={formData.startTime}
                                     onChange={handleInputChange}
                                     required
                                 />
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-2 relative">
                                 <Label htmlFor="endTime">End Time *</Label>
                                 <Input
                                     id="endTime"
                                     name="endTime"
                                     type="datetime-local"
+                                    className="h-11"
                                     value={formData.endTime}
                                     onChange={handleInputChange}
                                     required

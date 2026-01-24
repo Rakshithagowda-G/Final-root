@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import { useSidebar } from './contexts/SidebarContext';
 import Layout from './components/layout/Layout';
 import Dashboard from "./pages/Dashboard";
-import Requests from "./pages/Requests";
 import AddTeacher from "./pages/AddTeacher";
 import Teachers from "./pages/Teachers";
 import Students from "./pages/Students";
@@ -23,6 +22,9 @@ import CreateClass from "./pages/CreateClass";
 import Timetable from "./pages/Timetable";
 import Exams from "./pages/Exams";
 import AdminManagement from "./pages/AdminManagement";
+import ContactRequests from "./pages/ContactRequests";
+import Messages from "./pages/Messages";
+
 import { ProfileProvider } from "@/contexts/ProfileContext";
 import { AuthProvider } from './contexts/AuthContext';
 
@@ -44,7 +46,9 @@ const App = () => (
                 <Layout>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
-                    <Route path="/requests" element={<Requests />} />
+                    <Route path="/contact-requests" element={<ContactRequests />} />
+                    <Route path="/messages" element={<Messages />} />
+
                     <Route path="/add-teacher" element={<AddTeacher />} />
                     <Route path="/teachers" element={<Teachers />} />
                     <Route path="/edit-teacher/:id" element={<AddTeacher />} />

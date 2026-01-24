@@ -26,6 +26,7 @@ export const getSession = async (req, res) => {
                 isAuthenticated: true,
                 admin: {
                     id: admin._id,
+                    userId: admin.userId,
                     name: admin.name,
                     email: admin.email,
                     role: 'ADMIN',
